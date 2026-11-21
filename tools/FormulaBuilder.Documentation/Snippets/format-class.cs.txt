@@ -1,0 +1,32 @@
+using System;
+using FormulaBuilder;
+using FormulaBuilder.Serialization;
+
+// A small example of a custom framing format that delegates JSON token handling.
+// A format with a different schema can instead traverse formula.Root directly.
+public sealed class PrefixedJsonFormulaSerializer : IFormulaSerializer
+{
+    private const string Prefix = "formula-v1\n";
+    public string Format => "prefixed-json";
+
+    public string Serialize(Formula formula, FormulaLimits? limits = null)
+    {
+        limits ??= FormulaLimits.Default;
+        string payload = new JsonFormulaSerializer().Serialize(formula, limits);
+        if (payload.Length > limits.MaxDocumentCharacters - Prefix.Length)
+            throw new FormulaException("Document character limit exceeded.");
+        return Prefix + payload;
+    }
+
+    public Formula Deserialize(string document, FormulaLimits? limits = null)
+    {
+        if (document == null) throw new ArgumentNullException(nameof(document));
+        limits ??= FormulaLimits.Default;
+        if (document.Length > limits.MaxDocumentCharacters)
+            throw new FormulaException("Document character limit exceeded.");
+        if (!document.StartsWith(Prefix, StringComparison.Ordinal))
+            throw new FormulaException("Missing formula-v1 prefix.");
+        return new JsonFormulaSerializer().Deserialize(
+            document.Substring(Prefix.Length), limits);
+    }
+}

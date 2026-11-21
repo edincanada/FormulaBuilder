@@ -1,0 +1,24 @@
+using System;
+using FormulaBuilder;
+
+var left = new ConstantExpression(FormulaValue.From(5));
+var right = new ConstantExpression(FormulaValue.From(2));
+
+// Integer arithmetic produces 2 before any return conversion.
+var fixedDouble = new Formula(new OperationExpression("arithmetic", "divide",
+    ReturnSettings.Fixed(FormulaType.Double), left, right));
+FormulaValue integerQuotient = fixedDouble.Compile().CreateContext().Evaluate();
+Console.WriteLine(integerQuotient.AsDouble()); // 2 (Double)
+
+// Use floating-point operands to compute a fractional quotient.
+var fractional = new Formula(new OperationExpression("arithmetic", "divide",
+    new ConstantExpression(FormulaValue.From(5d)),
+    new ConstantExpression(FormulaValue.From(2d))));
+Console.WriteLine(fractional.Compile().CreateContext().Evaluate().AsDouble()); // 2.5
+
+// Highest precision mode converts the finished result to an operand type.
+var integerMean = new Formula(new OperationExpression("statistical", "mean",
+    ReturnSettings.HighestPrecisionOperand,
+    new ConstantExpression(FormulaValue.From(2)),
+    new ConstantExpression(FormulaValue.From(3))));
+Console.WriteLine(integerMean.Compile().CreateContext().Evaluate().AsInt64()); // 2

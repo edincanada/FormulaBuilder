@@ -1,0 +1,26 @@
+using System;
+using System.IO;
+using FormulaBuilder;
+using FormulaBuilder.Serialization;
+
+// Run from the repository root, where examples/add.json exists.
+IFormulaSerializer serializer = new JsonFormulaSerializer();
+Formula formula = serializer.Deserialize(File.ReadAllText("examples/add.json"));
+CompiledFormula compiled = formula.Compile();
+EvaluationContext context = compiled.CreateContext();
+context.SetParameter("left_op", FormulaValue.From(2));
+context.SetParameter("right_op", FormulaValue.From(3.5d));
+Console.WriteLine(context.Evaluate().ToString()); // 5.5 (Single)
+
+// Use the same API for the other formats.
+var formats = FormulaSerializerRegistry.CreateDefault();
+string yaml = formats.Resolve("yaml").Serialize(formula);
+Formula fromYaml = formats.Resolve("yaml").Deserialize(yaml);
+string xml = formats.Resolve("xml").Serialize(fromYaml);
+Formula fromXml = formats.Resolve("xml").Deserialize(xml);
+
+// Parameters are supplied separately; they are not saved into the formula.
+var reloaded = fromXml.Compile().CreateContext();
+reloaded.SetParameter("left_op", FormulaValue.From(10));
+reloaded.SetParameter("right_op", FormulaValue.From(1.25d));
+Console.WriteLine(reloaded.Evaluate().ToString()); // 11.25 (Single)

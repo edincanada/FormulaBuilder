@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en" data-operation-count="@@OPERATION_COUNT@@">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FormulaBuilder C# 10 developer guide: typed formulas, runtime parameters, all built-in operations, JSON, XML, YAML, and custom extensions.">
+  <meta name="color-scheme" content="light">
+  <title>FormulaBuilder — Developer documentation</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="documentation.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<aside class="sidebar" aria-label="Documentation navigation">
+  <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">ƒ</span><span>FormulaBuilder<small>Developer documentation</small></span></a>
+  <div class="version-label">C# 10 <span>·</span> .NET 6 / .NET 8</div>
+  <nav class="primary-nav" aria-label="Contents">
+    <a href="#getting-started-guide"><span>01</span>Getting started</a>
+    <a href="#types"><span>02</span>Types &amp; return rules</a>
+    <a href="#serialization"><span>03</span>Serialization</a>
+    <a href="#operations"><span>04</span>Operation reference <b>@@OPERATION_COUNT@@</b></a>
+    <div class="namespace-nav">
+      <a href="#namespace-constant">constant</a>
+      <a href="#namespace-arithmetic">arithmetic</a>
+      <a href="#namespace-logical">logical</a>
+      <a href="#namespace-comparison">comparison</a>
+      <a href="#namespace-trigonometry">trigonometry</a>
+      <a href="#namespace-statistical">statistical</a>
+    </div>
+    <a href="#recipes"><span>05</span>Nested formulas <b>@@RECIPE_COUNT@@</b></a>
+    <a href="#extending"><span>06</span>Extend the library</a>
+    <a href="#runtime"><span>07</span>Runtime &amp; errors</a>
+    <a href="#api"><span>08</span>API at a glance</a>
+  </nav>
+  <div class="sidebar-footer"><span class="status-dot"></span>Works offline. No external assets.<a href="examples.zip" download>Download all examples ↓</a></div>
+</aside>
+<main id="main">
+  <header class="hero" id="overview">
+    <div class="eyebrow">FORMULABUILDER / THE DEVELOPER GUIDE</div>
+    <h1>Build a formula.<br><em>Use it anywhere.</em></h1>
+    <p class="hero-description">Create typed expression objects, save them as documents, and evaluate them with new parameters at runtime. A practical guide to the library, from the first addition to your own operations and formats.</p>
+    <div class="hero-actions"><a class="button primary" href="#getting-started-guide">Start with a formula <span aria-hidden="true">→</span></a><a class="button secondary" href="examples.zip" download>Download examples <span aria-hidden="true">↓</span></a><button type="button" class="button text-button js-only" data-print>Print guide</button></div>
+    <div class="feature-strip"><span><strong>@@OPERATION_COUNT@@</strong> built-in operations</span><span><strong>3</strong> document formats</span><span><strong>0</strong> runtime package dependencies</span></div>
+    <p class="small-note">All operation and recipe examples include complete C#, JSON, XML, and YAML. Serialized documents come from the library's serializers and are checked against expected results. Floating-point comparisons allow a small tolerance; final digits can vary by runtime. The page opens directly from disk; no web server or package installation is needed to read it.</p>
+  </header>
+
+  <section class="guide-section" id="getting-started-guide">
+    <div class="section-label">01 / GETTING STARTED</div>
+    <h2>One model, three steps.</h2>
+    <div class="steps"><div><span>1</span><h3>Create or load</h3><p>A <code>Formula</code> wraps an expression tree. Nodes are constants, parameters, or nested operations.</p></div><div><span>2</span><h3>Compile once</h3><p><code>Compile()</code> resolves operations and parameter slots into an immutable interpreter plan. It generates no code.</p></div><div><span>3</span><h3>Set inputs &amp; evaluate</h3><p>Create a context, assign named inputs, and call <code>Evaluate()</code>. Reuse it with new values.</p></div></div>
+    <h3>Reference the library</h3>
+    <p>From the repository root, create a console app and add a project reference. You can also reference the locally built NuGet package. The project uses C# 10; the library targets <code>net6.0</code> and <code>net8.0</code> and can be consumed by newer .NET applications.</p>
+    <div class="code-block" data-filename="setup.txt"><div class="code-toolbar"><span>Terminal · from the repository root</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button></span></div><pre tabindex="0"><code>dotnet new console -n FormulaDemo -f net8.0
+dotnet add FormulaDemo/FormulaDemo.csproj reference src/FormulaBuilder/FormulaBuilder.csproj
+# Replace FormulaDemo/Program.cs with a C# example below.
+dotnet run --project FormulaDemo</code></pre></div>
+    <h3>Create, evaluate, and save</h3>
+    <p>This addition example follows the original document shape. Choose a format to see the same expression represented in code or as a document. Runtime values are listed separately because they are not part of the saved formula.</p>
+    @@GETTING_STARTED@@
+    <h3>Load an existing document</h3>
+    <p>The serializer returns a formula object. Resolve its operations by compiling it, then supply parameters in a new context. The following example reads the repository's <a href="../examples/add.json">add.json</a> file and demonstrates all three formats.</p>
+    @@SNIPPET_LOAD@@
+    <h3>Evaluate repeatedly</h3>
+    <p>Use <code>GetParameterIndex()</code> once to avoid repeated name lookups in a hot loop. A context retains assignments between evaluations; <code>ClearParameters()</code> resets which parameters have been supplied.</p>
+    @@SNIPPET_REUSE@@
+  </section>
+
+  <section class="guide-section" id="types">
+    <div class="section-label">02 / TYPES &amp; RETURN RULES</div>
+    <h2>Make precision an explicit choice.</h2>
+    <p>Every scalar carries a type. Values are stored without boxing in <code>FormulaValue</code>; constants preserve their type through serialization. Boolean and numeric values never convert implicitly into one another.</p>
+    <div class="table-wrap"><table><caption>Supported scalar types</caption><thead><tr><th>Document type</th><th>C# value</th><th>FormulaType</th><th>Read the result</th></tr></thead><tbody>
+      <tr><td><code>bool</code></td><td><code>FormulaValue.From(true)</code></td><td>Boolean</td><td><code>AsBoolean()</code></td></tr>
+      <tr><td><code>int</code></td><td><code>FormulaValue.From(42)</code></td><td>Int32</td><td><code>AsInt64()</code></td></tr>
+      <tr><td><code>long</code></td><td><code>FormulaValue.From(42L)</code></td><td>Int64</td><td><code>AsInt64()</code></td></tr>
+      <tr><td><code>float</code></td><td><code>FormulaValue.From(1.5f)</code></td><td>Single</td><td><code>AsDouble()</code></td></tr>
+      <tr><td><code>double</code></td><td><code>FormulaValue.From(1.5d)</code></td><td>Double</td><td><code>AsDouble()</code></td></tr>
+      <tr><td><code>decimal</code></td><td><code>FormulaValue.From(1.5m)</code></td><td>Decimal</td><td><code>AsDecimal()</code></td></tr>
+    </tbody></table></div>
+    <p><code>AsInt64()</code> accepts Int32/Int64 only; <code>AsDouble()</code> and <code>AsDecimal()</code> accept any numeric type, subject to conversion range and precision. <code>AsBoolean()</code> accepts Boolean only. <code>FormulaValue.Parse(type, text)</code> uses invariant culture. The document aliases <code>boolean</code>, <code>int32</code>, <code>int64</code>, and <code>single</code> are accepted.</p>
+    <div class="callout"><strong>Numeric promotion</strong><code>Int32 → Int64 → Single → Double → Decimal</code><p>This is a precedence rule, not a guarantee that each conversion preserves every bit. Large integers can lose precision in floating-point types, and a Double can exceed Decimal's range. Use Decimal operands for exact decimal arithmetic.</p></div>
+    <h3>Parameter conversion</h3>
+    <p><code>new ParameterExpression("x", FormulaType.Single, acceptsUpcasting: true, acceptsDowncasting: false)</code> declares the target type and input conversion policy. Upcasting defaults to true; downcasting defaults to false. Set both to false to accept only the exact declared type. With downcasting enabled, fractional-to-integer conversions truncate toward zero; floating-point conversions can round. Overflow is checked. Repeated declarations of a parameter must agree on type and both flags.</p>
+    <h3>Natural return types</h3>
+    <p>Arithmetic add/subtract/multiply/divide/remainder, sum, min, max, and clamp use promoted numeric types. Negate, abs, floor, ceiling, truncate, and round preserve their value operand's type. Transcendentals and statistical mean/median/variance/deviation return Double. Count and sign return Int32. Comparisons and logical operators return Boolean. A conditional returns the selected branch's type.</p>
+    <h3>Override the finished result</h3>
+    <p><code>ReturnSettings.Fixed(type)</code> converts the finished result to a chosen type. <code>ReturnSettings.HighestPrecisionOperand</code> converts it to the highest operand type after parameter conversion. These policies allow numeric upcasts and downcasts, but never Boolean/numeric conversion. They do not change intermediate arithmetic: integer <code>5 / 2</code> is already <code>2</code> before it can be converted to Double.</p>
+    @@SNIPPET_RETURNS@@
+    <p class="small-note">With no operands, highest-precision mode keeps the operation's natural result type. For <code>logical.if</code>, it uses only the selected branch. All floating-point scalars must be finite; NaN and infinity are rejected.</p>
+  </section>
+
+  <section class="guide-section" id="serialization">
+    <div class="section-label">03 / SERIALIZATION</div>
+    <h2>The document is the expression.</h2>
+    <p>The root can be any of the three node shapes below. Operands are expressions themselves, so an operation can contain constants, parameters, and other operations at any position allowed by its type rules.</p>
+    <div class="table-wrap"><table><caption>Expression node shapes</caption><thead><tr><th>Node</th><th>Required fields</th><th>Optional fields</th></tr></thead><tbody>
+      <tr><td>Constant</td><td><code>type</code>, <code>value</code></td><td>None</td></tr>
+      <tr><td>Parameter</td><td><code>name</code>, <code>type</code></td><td><code>accepts_upcasting</code>, <code>accepts_downcasting</code></td></tr>
+      <tr><td>Operation</td><td><code>namespace</code>, <code>operation</code>, <code>operands</code></td><td><code>return_settings</code></td></tr>
+    </tbody></table></div>
+    <p>A constant is written as <code>{ "type": "decimal", "value": 0.125 }</code>. Return settings are either <code>{ "mode": "highest_precision_operand" }</code> or <code>{ "mode": "fixed", "type": "decimal" }</code>. Namespaces identify operation families; they are separate from C# or XML namespace declarations.</p>
+    <div class="format-grid"><article><span class="format-number">01</span><h3>JSON</h3><p>Objects for nodes, an array for operands, and native numeric or Boolean values for constants. Type metadata preserves the intended scalar type. Readers and writers use token APIs.</p></article><article><span class="format-number">02</span><h3>XML</h3><p>A <code>&lt;formula&gt;</code> root contains field elements. <code>&lt;operands&gt;</code> contains repeated <code>&lt;operand&gt;</code> nodes. No attributes or XML namespaces. DTDs and external entities are prohibited.</p></article><article><span class="format-number">03</span><h3>YAML</h3><p>Supports block and flow mappings/sequences, comments, plain and quoted scalars, indentless sequences, multiline flow collections, and one optional document boundary.</p></article></div>
+    <div class="callout subtle"><strong>YAML scope</strong><p>This is a formula-oriented YAML subset. Tags, anchors, aliases, directives, nulls, multiple documents, and multiline scalar syntax (<code>|</code>/<code>&gt;</code>) are rejected. Emitted YAML uses quoted strings. JSON and XML also reject unsupported formula fields and duplicate fields.</p></div>
+    <p>Serializer methods have the same shape: <code>Serialize(Formula, FormulaLimits?)</code> and <code>Deserialize(string, FormulaLimits?)</code>. Deserialization builds the expression tree without invoking or resolving operations. Compile it with the desired registry afterwards. Documents contain declarations, not a context's assigned parameter values.</p>
+  </section>
+
+  <section class="guide-section" id="operations">
+    <div class="section-label">04 / OPERATION REFERENCE</div>
+    <h2>Every built-in, with working examples.</h2>
+    <p>@@OPERATION_COUNT@@ operations across six namespaces. Open an entry for its signature, result type, behavior, and a complete example in each format. Logarithm and rounding include both optional-operand forms.</p>
+    <div class="operation-controls js-only">
+      <div class="filter-row"><label class="search-label" for="operation-search">Find an operation<input type="search" id="operation-search" placeholder="Search name, behavior, or signature…" autocomplete="off" aria-controls="operation-list"></label><label for="namespace-filter">Namespace<select id="namespace-filter"><option value="all">All namespaces</option><option>constant</option><option>arithmetic</option><option>logical</option><option>comparison</option><option>trigonometry</option><option>statistical</option></select></label><label for="preferred-language">Example format<select id="preferred-language"><option value="csharp">C#</option><option value="json">JSON</option><option value="xml">XML</option><option value="yaml">YAML</option></select></label></div>
+      <div class="filter-footer"><p id="operation-results" role="status" aria-live="polite">@@EXAMPLE_COUNT@@ examples covering @@OPERATION_COUNT@@ operations</p><span><button type="button" data-expand>Expand visible</button><button type="button" data-collapse>Collapse visible</button><button type="button" data-reset>Reset</button></span></div>
+    </div>
+    <p class="small-note">Documented arities are checked at compile time. The default structural limit is 1,024 operands per operation, including operations listed as variadic. Operation and parameter names are case sensitive.</p>
+    <p id="no-results" class="no-results" hidden>No operations match. Try another name or choose all namespaces.</p>
+    <div id="operation-list">@@OPERATIONS@@</div>
+  </section>
+
+  <section class="guide-section" id="recipes">
+    <div class="section-label">05 / NESTED FORMULAS</div>
+    <h2>Combine the building blocks.</h2>
+    <p>These six recipes compose several operations into one reusable formula. Each has real parameter bindings, a checked result, a complete C# program, and equivalent JSON, XML, and YAML. The serialized trees are deliberately explicit: they describe computation, while the application supplies the inputs.</p>
+    <div class="recipe-index"><a href="#recipe-guarded-division">01 Guarded division</a><a href="#recipe-decimal-pricing">02 Decimal pricing</a><a href="#recipe-normalized-score">03 Normalized score</a><a href="#recipe-clamped-wave">04 Clamped sine wave</a><a href="#recipe-distance">05 Distance</a><a href="#recipe-weighted-mean">06 Weighted mean</a></div>
+    @@RECIPES@@
+  </section>
+
+  <section class="guide-section" id="extending">
+    <div class="section-label">06 / EXTEND THE LIBRARY</div>
+    <h2>Register behavior explicitly.</h2>
+    <p>Operations and serialization formats are independent extension points. Neither uses assembly scanning, reflection, or dynamic code generation. Register concrete instances or delegates and pass the configured registry where it is needed.</p>
+    <h3 id="custom-operations">Add a custom operation</h3>
+    <ol class="instruction-list"><li>Choose a namespace and name. Create an <code>OperationDefinition</code> with minimum and maximum operand counts.</li><li>Implement an <code>OperationEvaluator</code> delegate accepting <code>ReadOnlySpan&lt;FormulaValue&gt;</code>. Read typed values, validate any extra requirements, and return a <code>FormulaValue</code>.</li><li>Register the definition with <code>OperationRegistry.CreateDefault()</code> to keep the built-ins, or create an empty registry for an explicit allowlist.</li><li>Call <code>formula.Compile(operations)</code>. When loading a document that names your operation, supply the same registration before compilation.</li></ol>
+    @@CUSTOM_OPERATION@@
+    <p>Definitions can provide <code>defaultReturnSettings: ReturnSettings.Fixed(FormulaType.Decimal)</code> or highest-precision mode. A formula node's explicit return settings take precedence. Default behavior is eager evaluation of all operands. The optional <code>EvaluationStrategy.And</code>, <code>Or</code>, and <code>Conditional</code> select interpreter-provided lazy semantics instead of calling your delegate; they are not hooks for arbitrary lazy behavior.</p>
+    <div class="callout"><strong>Extension contract</strong><p>Do not retain the borrowed operand span. Custom delegates own their allocations and concurrency behavior; keep them thread safe if a compiled formula is shared. Registration rejects duplicate namespace/name pairs. Numeric/Boolean requirements are validated by the evaluator; the registry itself validates operand counts. Custom operations need no serializer changes because documents store their namespace, name, operands, and return settings.</p></div>
+    <h3 id="custom-formats">Add a custom format</h3>
+    <p>Implement <code>IFormulaSerializer</code> and register an instance with <code>FormulaSerializerRegistry</code>. The following complete implementation adds a version prefix to JSON. It uses the existing JSON token serializer and applies the character limit to the entire framed document.</p>
+    @@SNIPPET_FORMAT-CLASS@@
+    <p>Register and use it through the same interface as the built-in formats:</p>
+    @@SNIPPET_FORMAT-USAGE@@
+    <h3>Implement an independent document schema</h3>
+    <p>A completely different format can traverse the public model directly. Inspect nodes using C# pattern matching: <code>ConstantExpression.Value</code>, <code>ParameterExpression</code> properties, and <code>OperationExpression.Namespace</code>, <code>Operation</code>, <code>Operands</code>, and <code>ReturnSettings</code>. Recurse through operands and write explicit field tokens.</p>
+    <p>On input, read tokens into the three concrete expression types, parse scalar values with <code>FormulaValue.Parse</code>, and wrap the root in <code>new Formula(root)</code>. Reject invalid or duplicate fields and enforce document, depth, node, and operand limits while reading. If your schema accepts arbitrary operation names, leave resolution to <code>Compile</code>. Avoid reflective serializers and runtime code generation so the extension remains usable with AOT.</p>
+    <p>Format names are case insensitive and duplicate registrations are rejected. The built-in registry uses <code>json</code>, <code>xml</code>, and <code>yaml</code>. Configure registries before sharing or compiling; mutation is not synchronized.</p>
+  </section>
+
+  <section class="guide-section" id="runtime">
+    <div class="section-label">07 / RUNTIME &amp; ERRORS</div>
+    <h2>Know what happens at each boundary.</h2>
+    <div class="table-wrap"><table><caption>Where validation happens</caption><thead><tr><th>Boundary</th><th>Checks / errors</th></tr></thead><tbody>
+      <tr><td>Deserialize</td><td>Syntax, known/duplicate fields, scalar types and values, return modes, structural and document limits. Uses <code>FormulaException</code> for document errors.</td></tr>
+      <tr><td>Compile</td><td>Registered operations, operand counts, consistent parameter declarations, and structural limits. Uses <code>FormulaException</code>.</td></tr>
+      <tr><td>SetParameter</td><td>Known name/index and allowed conversion into the declared type. Uses normal .NET argument, conversion, and overflow exceptions.</td></tr>
+      <tr><td>Evaluate</td><td>Context ownership, missing inputs in reached branches, numeric/Boolean requirements, domains, division by zero, and overflow. Arithmetic/type/argument errors inside evaluation are wrapped in <code>FormulaException</code>; other custom exceptions propagate.</td></tr>
+    </tbody></table></div>
+    <h3>Apply explicit limits and handle errors</h3>
+    <p>Defaults are 64 expression levels, 10,000 nodes, 1,024 operands per operation, and 1,048,576 document characters. Maximum configurable expression depth is 256. Pass limits to both deserialization and compilation. Serialization constructs its output before checking the final character limit, so this is not a streaming memory quota.</p>
+    @@SNIPPET_LIMITS@@
+    <h3>Memory and concurrency</h3>
+    <p>Reuse a compiled plan and context for successful allocation-free built-in evaluation and parameter updates. Parsing, saving, compiling, creating contexts, and failures allocate. Each concurrent caller needs a separate context; contexts retain parameter and scratch storage and are not thread safe. A context belongs to the plan that created it. Shared subexpressions in the object model are evaluated at each occurrence; the interpreter does not memoize their results.</p>
+    <p>Most aggregates are linear in operand count. Median is allocation-free O(n²) rank selection. Statistical calculations return Double and are limited by floating-point precision and intermediate range. There are no collection-valued inputs, strings, dates, null values, or complex-number scalars in this version.</p>
+    <h3 id="java-interop">Call a Native AOT library from Java</h3>
+    <p>The <a href="../samples/java/FormulaExample.java">Java example</a> uses the JDK 22+ Foreign Function &amp; Memory API to call the separate <code>samples/FormulaBuilder.Native</code> wrapper. It loads a JSON formula for <code>(x + 2) × scale</code>, sets Double parameters, evaluates twice, reads native errors, and releases its opaque handle. See the <a href="../samples/java/README.md">build/run instructions and ABI contract</a> and <a href="../samples/FormulaBuilder.Native/formulabuilder.h">C header</a>.</p>
+    <p>The wrapper publishes a self-contained shared library; it does not use the smoke application. Its sample C API exposes JSON and Double inputs/results. Keep the library loaded for the process lifetime, while releasing individual formula handles. Other core scalar types and formats can be exposed through additional ABI functions.</p>
+    <h3>AOT and validation commands</h3>
+    <p>The runtime library has no third-party package references, LINQ, reflection calls, or generated executable code. JSON and XML use BCL token readers/writers. Custom extensions must preserve these constraints themselves. The .NET 8 target enables AOT analysis. The native smoke executable disables reflection metadata and default JSON reflective serialization; its project pins the native compiler/runtime independently of the library.</p>
+    <div class="code-block" data-filename="validation.ps1"><div class="code-toolbar"><span>PowerShell · repository root</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button></span></div><pre tabindex="0"><code>dotnet build FormulaBuilder.sln -c Release
+./scripts/Check-Source.ps1
+./scripts/Test.ps1
+./scripts/Build-Documentation.ps1 -Check
+dotnet publish samples/FormulaBuilder.AotSmoke -c Release -r win-x64 -p:PublishAot=true -o artifacts/aot
+./artifacts/aot/FormulaBuilder.AotSmoke.exe</code></pre></div>
+    <p class="small-note">Run both unit-test targets with .NET 6 and .NET 8 runtimes installed. Use a supported runtime for production. Native publication needs the platform's compiler/linker. Use <code>linux-x64</code> and the extensionless executable on Linux. Windows x64 Native AOT has been exercised locally; Android/iOS/Mono AOT has not been device-tested. xUnit and Coverlet are development tools, separate from the shipped library.</p>
+  </section>
+
+  <section class="guide-section" id="api">
+    <div class="section-label">08 / API AT A GLANCE</div>
+    <h2>The public building blocks.</h2>
+    <div class="table-wrap"><table><caption>Core types and entry points</caption><thead><tr><th>Type</th><th>Use</th><th>Key members</th></tr></thead><tbody>
+      <tr><td><code>Formula</code></td><td>Immutable expression container</td><td><code>Root</code>, <code>Compile(operations?, limits?)</code></td></tr>
+      <tr><td><code>ConstantExpression</code></td><td>Typed literal node</td><td><code>new ConstantExpression(value)</code>, <code>Value</code></td></tr>
+      <tr><td><code>ParameterExpression</code></td><td>Named runtime input</td><td><code>Name</code>, <code>Type</code>, <code>AcceptsUpcasting</code>, <code>AcceptsDowncasting</code></td></tr>
+      <tr><td><code>OperationExpression</code></td><td>Namespaced operation node</td><td>Namespace/name, optional return settings, and <code>params Expression[]</code> operands</td></tr>
+      <tr><td><code>FormulaValue</code></td><td>Unboxed scalar</td><td><code>From</code>, <code>Parse</code>, <code>Type</code>, <code>IsNumeric</code>, <code>As…</code>, <code>ConvertTo</code>, invariant <code>ToString</code></td></tr>
+      <tr><td><code>ReturnSettings</code></td><td>Post-evaluation conversion</td><td><code>HighestPrecisionOperand</code>, <code>Fixed(FormulaType)</code></td></tr>
+      <tr><td><code>CompiledFormula</code></td><td>Reusable interpreter plan</td><td><code>CreateContext</code>, <code>Evaluate(context)</code>, <code>ParameterCount</code>, <code>GetParameter</code>, <code>GetParameterIndex</code></td></tr>
+      <tr><td><code>EvaluationContext</code></td><td>Inputs and scratch buffers</td><td><code>SetParameter(name/index, value)</code>, <code>ClearParameters</code>, <code>Evaluate</code></td></tr>
+      <tr><td><code>OperationRegistry</code></td><td>Explicit operation lookup</td><td><code>CreateDefault</code>, <code>Register</code>, <code>Resolve</code></td></tr>
+      <tr><td><code>OperationDefinition</code></td><td>Arity, evaluator, defaults</td><td><code>Namespace</code>, <code>Name</code>, operand bounds, <code>Evaluator</code>, <code>DefaultReturnSettings</code>, <code>Strategy</code></td></tr>
+      <tr><td><code>IFormulaSerializer</code></td><td>Document-format extension</td><td><code>Format</code>, <code>Serialize</code>, <code>Deserialize</code></td></tr>
+      <tr><td><code>FormulaSerializerRegistry</code></td><td>Explicit format lookup</td><td><code>CreateDefault</code>, <code>Register</code>, <code>Resolve</code></td></tr>
+      <tr><td><code>FormulaLimits</code></td><td>Input and structure limits</td><td><code>Default</code>; depth, node, operand, and character bounds</td></tr>
+      <tr><td><code>FormulaException</code></td><td>Formula-related failure</td><td><code>Message</code>, <code>InnerException</code></td></tr>
+    </tbody></table></div>
+  </section>
+  <footer class="page-footer"><span>FormulaBuilder · C# 10</span><a href="examples.zip" download>All examples ↓</a><a href="../README.md">Repository README ↗</a><a href="#overview">Back to top ↑</a><p>To update these docs, edit the template, snippets, or example catalog under <code>tools/FormulaBuilder.Documentation</code>, then run <code>scripts/Build-Documentation.ps1</code>. Its check mode verifies the operation inventory, all serialized examples, and the compiled C# examples.</p></footer>
+</main>
+<div class="visually-hidden" id="copy-status" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>FormulaBuilder.Native</AssemblyName>
+    <NativeLib>Shared</NativeLib>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <IlcDisableReflection>true</IlcDisableReflection>
+    <ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <NativeAotRuntimeVersion Condition="'$(NativeAotRuntimeVersion)' == ''">8.0.34</NativeAotRuntimeVersion>
+    <RuntimeFrameworkVersion Condition="'$(PublishAot)' == 'true'">$(NativeAotRuntimeVersion)</RuntimeFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="$(NativeAotRuntimeVersion)" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="../../src/FormulaBuilder/FormulaBuilder.csproj" /></ItemGroup>
+</Project>
