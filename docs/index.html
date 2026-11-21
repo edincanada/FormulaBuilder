@@ -1,3 +1,19 @@
+<!--
+Copyright 2026 Ed Arvelaez
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+
 <!doctype html>
 <html lang="en" data-operation-count="61">
 <head>
@@ -132,7 +148,23 @@ return_settings:
 
     <h3>Load an existing document</h3>
     <p>The serializer returns a formula object. Resolve its operations by compiling it, then supply parameters in a new context. The following example reads the repository's <a href="../examples/add.json">add.json</a> file and demonstrates all three formats.</p>
-    <div class="code-block" data-filename="load.cs"><div class="code-toolbar"><span>load.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">using System;
+    <div class="code-block" data-filename="load.cs"><div class="code-toolbar"><span>load.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">/*
+ * Copyright 2026 Ed Arvelaez
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
 using System.IO;
 using FormulaBuilder;
 using FormulaBuilder.Serialization;
@@ -160,7 +192,23 @@ reloaded.SetParameter(&quot;right_op&quot;, FormulaValue.From(1.25d));
 Console.WriteLine(reloaded.Evaluate().ToString()); // 11.25 (Single)</code></pre></div>
     <h3>Evaluate repeatedly</h3>
     <p>Use <code>GetParameterIndex()</code> once to avoid repeated name lookups in a hot loop. A context retains assignments between evaluations; <code>ClearParameters()</code> resets which parameters have been supplied.</p>
-    <div class="code-block" data-filename="reuse.cs"><div class="code-toolbar"><span>reuse.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">using System;
+    <div class="code-block" data-filename="reuse.cs"><div class="code-toolbar"><span>reuse.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">/*
+ * Copyright 2026 Ed Arvelaez
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
 using FormulaBuilder;
 
 var formula = new Formula(new OperationExpression(&quot;arithmetic&quot;, &quot;multiply&quot;,
@@ -207,7 +255,23 @@ Console.WriteLine(otherCaller.Evaluate().ToString()); // 10</code></pre></div>
     <p>Arithmetic add/subtract/multiply/divide/remainder, sum, min, max, and clamp use promoted numeric types. Negate, abs, floor, ceiling, truncate, and round preserve their value operand's type. Transcendentals and statistical mean/median/variance/deviation return Double. Count and sign return Int32. Comparisons and logical operators return Boolean. A conditional returns the selected branch's type.</p>
     <h3>Override the finished result</h3>
     <p><code>ReturnSettings.Fixed(type)</code> converts the finished result to a chosen type. <code>ReturnSettings.HighestPrecisionOperand</code> converts it to the highest operand type after parameter conversion. These policies allow numeric upcasts and downcasts, but never Boolean/numeric conversion. They do not change intermediate arithmetic: integer <code>5 / 2</code> is already <code>2</code> before it can be converted to Double.</p>
-    <div class="code-block" data-filename="returns.cs"><div class="code-toolbar"><span>returns.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">using System;
+    <div class="code-block" data-filename="returns.cs"><div class="code-toolbar"><span>returns.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">/*
+ * Copyright 2026 Ed Arvelaez
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
 using FormulaBuilder;
 
 var left = new ConstantExpression(FormulaValue.From(5));
@@ -5011,7 +5075,23 @@ operands:
     <div class="callout"><strong>Extension contract</strong><p>Do not retain the borrowed operand span. Custom delegates own their allocations and concurrency behavior; keep them thread safe if a compiled formula is shared. Registration rejects duplicate namespace/name pairs. Numeric/Boolean requirements are validated by the evaluator; the registry itself validates operand counts. Custom operations need no serializer changes because documents store their namespace, name, operands, and return settings.</p></div>
     <h3 id="custom-formats">Add a custom format</h3>
     <p>Implement <code>IFormulaSerializer</code> and register an instance with <code>FormulaSerializerRegistry</code>. The following complete implementation adds a version prefix to JSON. It uses the existing JSON token serializer and applies the character limit to the entire framed document.</p>
-    <div class="code-block" data-filename="format-class.cs"><div class="code-toolbar"><span>format-class.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">using System;
+    <div class="code-block" data-filename="format-class.cs"><div class="code-toolbar"><span>format-class.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">/*
+ * Copyright 2026 Ed Arvelaez
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
 using FormulaBuilder;
 using FormulaBuilder.Serialization;
 
@@ -5044,7 +5124,23 @@ public sealed class PrefixedJsonFormulaSerializer : IFormulaSerializer
     }
 }</code></pre></div>
     <p>Register and use it through the same interface as the built-in formats:</p>
-    <div class="code-block" data-filename="format-usage.cs"><div class="code-toolbar"><span>format-usage.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">using System;
+    <div class="code-block" data-filename="format-usage.cs"><div class="code-toolbar"><span>format-usage.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">/*
+ * Copyright 2026 Ed Arvelaez
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
 using FormulaBuilder;
 using FormulaBuilder.Serialization;
 
@@ -5075,7 +5171,23 @@ Console.WriteLine(loaded.Compile().CreateContext().Evaluate().AsInt64()); // 42<
     </tbody></table></div>
     <h3>Apply explicit limits and handle errors</h3>
     <p>Defaults are 64 expression levels, 10,000 nodes, 1,024 operands per operation, and 1,048,576 document characters. Maximum configurable expression depth is 256. Pass limits to both deserialization and compilation. Serialization constructs its output before checking the final character limit, so this is not a streaming memory quota.</p>
-    <div class="code-block" data-filename="limits.cs"><div class="code-toolbar"><span>limits.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">using System;
+    <div class="code-block" data-filename="limits.cs"><div class="code-toolbar"><span>limits.cs</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button><button type="button" data-download>Download</button></span></div><pre tabindex="0"><code class="language-csharp">/*
+ * Copyright 2026 Ed Arvelaez
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
 using FormulaBuilder;
 using FormulaBuilder.Serialization;
 

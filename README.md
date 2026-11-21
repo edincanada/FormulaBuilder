@@ -1,3 +1,19 @@
+<!--
+Copyright 2026 Ed Arvelaez
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+
 # FormulaBuilder
 
 A C# 10 library for creating, loading, saving, and repeatedly evaluating typed scalar formulas. Targets `net6.0` and `net8.0`; the .NET 8 assembly can be consumed by newer .NET applications, including Native AOT applications.
@@ -135,6 +151,10 @@ YAML supports block mappings/sequences (including indentless sequences), flow ma
 Default limits: 64 expression levels, 10,000 expression nodes, 1,024 operands per operation, and 1,048,576 document characters. Supply `FormulaLimits` to serializers and `Compile` to change them (depth cannot exceed 256). Readers also bound syntax depth/node counts. Serialization uses temporary syntax storage; the document character limit is checked after output construction. These limits constrain ordinary inputs but are not a streaming memory quota. Compile validates operation availability, arity, parameter consistency, and structural limits. `FormulaException` reports document/compilation/evaluation errors; invalid API arguments and parameter conversions use normal .NET exceptions. Evaluation wraps arithmetic/type errors and preserves their inner exceptions; arbitrary exceptions thrown by custom delegates propagate.
 
 ## Build, test, coverage, and AOT
+
+Run `./scripts/Update-LicenseHeaders.ps1` with PowerShell 7 and Git to add or repair Apache 2.0 headers, or add `-Check` to report differences without writing files (CI uses this mode). The copyright year comes from each file's local filesystem last-modified date, not the current year or Git history. Updates preserve the last-modified timestamp, encoding/BOM, and existing line endings. A fresh checkout gives files new filesystem dates; run the updater after checkout when the year changes.
+
+The updater includes tracked and new nonignored files: C#, Java, C headers, JavaScript, CSS, PowerShell, C# `.cs.txt` snippets, HTML, XML/MSBuild/runsettings, YAML/workflows, Markdown, and `.gitignore`. It uses `/* */`, `<# #>`, `<!-- -->`, or `#` as appropriate, keeping shebangs and XML declarations first. JSON has no comment syntax and is skipped, along with archives, solution metadata, and ignored build outputs. Existing leading copyright notices for Ed Arvelaez are repaired in place; other leading comments are retained. Run `./scripts/Test-LicenseHeaders.ps1` for the isolated script regression checks.
 
 Install a .NET SDK capable of targeting .NET 8 or newer, plus .NET 6 and .NET 8 runtimes to run both test targets. C# language version is pinned to 10.0. .NET 6 is included for C# 10-era compatibility; use a supported runtime for production applications.
 
