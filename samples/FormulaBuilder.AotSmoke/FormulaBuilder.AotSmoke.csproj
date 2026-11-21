@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <IlcDisableReflection>true</IlcDisableReflection>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>
+    <!-- Keep the native compiler/runtime patched even when the installed SDK has older defaults. -->
+    <NativeAotRuntimeVersion Condition="'$(NativeAotRuntimeVersion)' == ''">8.0.34</NativeAotRuntimeVersion>
+    <RuntimeFrameworkVersion Condition="'$(PublishAot)' == 'true'">$(NativeAotRuntimeVersion)</RuntimeFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
+                         ILCompilerPackVersion="$(NativeAotRuntimeVersion)" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="../../src/FormulaBuilder/FormulaBuilder.csproj" /></ItemGroup>
+</Project>

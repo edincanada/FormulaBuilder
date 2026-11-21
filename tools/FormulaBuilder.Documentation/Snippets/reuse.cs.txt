@@ -1,0 +1,25 @@
+using System;
+using FormulaBuilder;
+
+var formula = new Formula(new OperationExpression("arithmetic", "multiply",
+    new ParameterExpression("x", FormulaType.Double),
+    new ConstantExpression(FormulaValue.From(2d))));
+var compiled = formula.Compile();
+var context = compiled.CreateContext();
+int xSlot = compiled.GetParameterIndex("x");
+
+for (int i = 0; i < 3; i++)
+{
+    context.SetParameter(xSlot, FormulaValue.From((double)i));
+    Console.WriteLine(context.Evaluate().ToString()); // 0, then 2, then 4
+}
+
+// Reset assignments when a request must supply every required parameter again.
+context.ClearParameters();
+context.SetParameter(xSlot, FormulaValue.From(8d));
+Console.WriteLine(context.Evaluate().ToString()); // 16
+
+// Use another context for a concurrent caller; the compiled plan can be shared.
+EvaluationContext otherCaller = compiled.CreateContext();
+otherCaller.SetParameter("x", FormulaValue.From(5d));
+Console.WriteLine(otherCaller.Evaluate().ToString()); // 10

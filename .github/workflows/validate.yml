@@ -1,0 +1,56 @@
+name: Validate
+on: [push, pull_request]
+jobs:
+  test-and-aot:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-22.04
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+            10.0.x
+      - name: Check runtime source
+        shell: pwsh
+        run: ./scripts/Check-Source.ps1
+      - name: Test and enforce coverage
+        shell: pwsh
+        run: ./scripts/Test.ps1
+      - name: Validate documentation and compile its examples
+        shell: pwsh
+        run: ./scripts/Build-Documentation.ps1 -Check
+      - name: Publish Native AOT with reflection disabled
+        run: dotnet publish samples/FormulaBuilder.AotSmoke -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o artifacts/aot
+      - name: Run native smoke test
+        shell: pwsh
+        run: |
+          if ($IsWindows) { & ./artifacts/aot/FormulaBuilder.AotSmoke.exe }
+          else { & ./artifacts/aot/FormulaBuilder.AotSmoke }
+          if ($LASTEXITCODE -ne 0) { throw 'Native smoke test failed.' }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Publish native library for Java
+        run: dotnet publish samples/FormulaBuilder.Native -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o artifacts/native
+      - name: Compile and run Java interop example
+        shell: pwsh
+        run: |
+          javac --release 22 -d artifacts/java samples/java/FormulaExample.java
+          if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed.' }
+          $library = if ($IsWindows) { 'FormulaBuilder.Native.dll' } else { 'FormulaBuilder.Native.so' }
+          java --enable-native-access=ALL-UNNAMED -cp artifacts/java FormulaExample "$PWD/artifacts/native/$library"
+          if ($LASTEXITCODE -ne 0) { throw 'Java interop test failed.' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-${{ matrix.rid }}
+          path: artifacts/coverage/**/coverage.cobertura.xml

@@ -1,0 +1,13 @@
+namespace: arithmetic
+operation: add
+operands:
+  - name: left_op
+    type: float
+    accepts_upcasting: true
+    accepts_downcasting: true
+  - name: right_op
+    type: float
+    accepts_upcasting: true
+    accepts_downcasting: true
+return_settings:
+  mode: highest_precision_operand

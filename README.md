@@ -1,0 +1,152 @@
+# FormulaBuilder
+
+A C# 10 library for creating, loading, saving, and repeatedly evaluating typed scalar formulas. Targets `net6.0` and `net8.0`; the .NET 8 assembly can be consumed by newer .NET applications, including Native AOT applications.
+
+The runtime library has **no third-party package dependencies, LINQ, reflection calls, `dynamic`, expression-tree compilation, assembly scanning, or reflective serializers**. Operations are explicitly registered delegates. JSON uses `Utf8JsonReader`/`Utf8JsonWriter`; XML uses `XmlReader`/`XmlWriter`; YAML uses a schema-oriented reader/writer in this repository. These are ordinary BCL token APIs, rather than object serializers. Test discovery and coverage packages are development dependencies only and are not shipped with the library.
+
+Open [the HTML developer documentation](docs/index.html) directly in your browser for usage and extension guides, a searchable reference for all 61 operations, C#/JSON/XML/YAML examples, and six nested-formula recipes. The [downloadable example bundle](docs/examples.zip) contains the complete programs and equivalent serialized documents. Everything works offline.
+
+Regenerate the documentation with `./scripts/Build-Documentation.ps1`; use `./scripts/Build-Documentation.ps1 -Check` to detect stale output, verify every registered operation has examples, validate all serialization round trips against expected results, and compile/execute the documented C# programs. Authoring sources are under `tools/FormulaBuilder.Documentation`; generated HTML is committed under `docs`.
+
+For Java/native interop, see the [runnable Java example](samples/java/README.md). The separate `samples/FormulaBuilder.Native` project publishes a Native AOT shared library with a small C API; JDK 22+ calls it through its built-in Foreign Function & Memory API, without the smoke application or a JNI bridge.
+
+## Load and evaluate
+
+Add a project reference to `src/FormulaBuilder/FormulaBuilder.csproj`. The files in [examples](examples) show the same addition formula in all three formats, matching the structure in the original request.
+
+```csharp
+using System.IO;
+using FormulaBuilder;
+using FormulaBuilder.Serialization;
+
+var serializer = new JsonFormulaSerializer();
+Formula formula = serializer.Deserialize(File.ReadAllText("examples/add.json"));
+CompiledFormula compiled = formula.Compile();
+EvaluationContext context = compiled.CreateContext();
+
+context.SetParameter("left_op", FormulaValue.From(2));
+context.SetParameter("right_op", FormulaValue.From(3.5d));
+FormulaValue result = context.Evaluate(); // Single: 5.5
+
+context.SetParameter("left_op", FormulaValue.From(10));
+result = context.Evaluate(); // Single: 13.5
+```
+
+`Compile` creates an immutable interpreter plan and resolves operations and parameter slots. It generates no code. Share a compiled formula across threads with a separate context for each concurrent caller. Contexts and registries are not safe for concurrent mutation. Configure a registry before compiling. Parameter and operation names are case sensitive; format names are case insensitive.
+
+Reuse contexts to avoid allocations. Resolve `compiled.GetParameterIndex(name)` once and call `SetParameter(index, value)` to avoid repeated name lookups. Successful built-in evaluation and parameter updates allocate no managed memory after context creation. Parsing, serialization, compilation, context creation, and exceptional failures allocate. Caller-provided operations/formats own their allocation and AOT behavior. Median uses allocation-free rank selection, with O(n²) time; other aggregate operations are O(n).
+
+## Create and serialize
+
+Expressions are immutable. Constants store unboxed values, parameters declare runtime inputs, and operations contain nested expression operands.
+
+```csharp
+var formula = new Formula(new OperationExpression("arithmetic", "multiply",
+    new OperationExpression("arithmetic", "add",
+        new ParameterExpression("x", FormulaType.Double),
+        new ConstantExpression(FormulaValue.From(2d))),
+    new ConstantExpression(FormulaValue.From(3d))));
+
+string json = new JsonFormulaSerializer().Serialize(formula);
+string xml = new XmlFormulaSerializer().Serialize(formula);
+string yaml = new YamlFormulaSerializer().Serialize(formula);
+```
+
+## Types and conversions
+
+| Document type | C# type | FormulaType |
+| --- | --- | --- |
+| `bool` | `bool` | Boolean |
+| `int` | `int` | Int32 |
+| `long` | `long` | Int64 |
+| `float` | `float` | Single |
+| `double` | `double` | Double |
+| `decimal` | `decimal` | Decimal |
+
+Input aliases `boolean`, `int32`, `int64`, and `single` are also accepted. There are no strings, arrays, dates, complex numbers, null values, or implicit Boolean/numeric conversions. Statistical operations accept a variable number of scalar expressions.
+
+Numeric promotion is ordered `Int32 < Int64 < Single < Double < Decimal`. This is a documented precedence rule, **not a promise that every upcast is lossless**: for example, large integers lose precision in Single/Double and Double can exceed Decimal's range. Use Decimal operands for exact decimal arithmetic. Integer and Decimal arithmetic remain in their own types. Integer division truncates toward zero; integer/decimal overflow throws. Floating-point values must be finite; NaN, infinity, invalid math domains, division by zero, and nonfinite results are errors.
+
+A parameter converts its assigned value to its declared type. `accepts_upcasting` defaults to `true`; `accepts_downcasting` defaults to `false`. Set both explicitly for strict contracts. Downcasts may round floating-point values or truncate fractional integers, but overflow is always checked. Repeated declarations of the same parameter must have identical types and conversion flags. Assignment conversion errors are reported immediately; missing parameters in an evaluated branch fail at evaluation. Unselected lazy branches do not require parameter values.
+
+An operation's natural result type applies unless `return_settings` is supplied. Arithmetic, sum, min, max, and clamp promote their operands. Transcendentals, mean, median, variance, and standard deviation return Double. Count/sign return Int32; comparisons and logical operations return Boolean. Rounding preserves the input type.
+
+```json
+"return_settings": { "mode": "highest_precision_operand" }
+```
+
+This converts the **finished result** to the highest promoted operand type. It considers operand values after parameter conversion, not the original caller inputs. It can intentionally truncate a mean to an integer. For an operation with no operands it preserves the natural result type. For `logical.if`, it uses only the selected branch. Boolean/numeric conversion remains prohibited.
+
+```json
+"return_settings": { "mode": "fixed", "type": "decimal" }
+```
+
+Fixed mode converts the finished result to the named type, allowing numeric upcasts and downcasts. Return settings do not change the operation's intermediate arithmetic: to compute `5 / 2` as `2.5`, supply floating-point or Decimal operands rather than integers.
+
+## Built-in operations
+
+| Namespace | Operations |
+| --- | --- |
+| `constant` | `pi`, `e`, `tau` (zero operands) |
+| `arithmetic` | `add`, `subtract`, `multiply`, `divide`, `remainder`, `negate`, `abs`, `sign`, `power`, `sqrt`, `cbrt`, `exp`, `log`, `log2`, `log10`, `floor`, `ceiling`, `truncate`, `round`, `min`, `max`, `clamp` |
+| `comparison` | `equal`, `not_equal`, `less`, `less_or_equal`, `greater`, `greater_or_equal` |
+| `logical` | `and`, `or`, `not`, `xor`, `if` |
+| `trigonometry` | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `to_radians`, `to_degrees` |
+| `statistical` | `count`, `sum`, `mean`, `median`, `min`, `max`, `variance`, `variance_sample`, `stddev`, `stddev_sample` |
+
+Trigonometry uses radians; `atan2` takes `(y, x)`. `log(x)` is natural logarithm; `log(x, base)` supplies a base. `round(value[, digits])` uses midpoint-to-even and an integer digits operand (0–15 for Single/Double, 0–28 for Decimal). `clamp(value, minimum, maximum)` rejects inverted bounds.
+
+`add` and `multiply` require at least two operands. Aggregates/min/max require at least one; sample variance/deviation require at least two. Mean and variance use incremental algorithms; all statistical results still have the limits of Double arithmetic. `variance`/`stddev` use the population denominator; `_sample` uses n−1. `and` and `or` evaluate operands left to right with short circuiting. `if(condition, trueExpression, falseExpression)` evaluates only one branch. `xor` is eager. Equality compares Boolean pairs or promoted numeric pairs; it does not apply an epsilon.
+
+## Add an operation
+
+```csharp
+OperationRegistry operations = OperationRegistry.CreateDefault();
+operations.Register(new OperationDefinition("custom", "square", 1, 1,
+    static args => FormulaValue.From(args[0].AsDouble() * args[0].AsDouble())));
+
+var formula = new Formula(new OperationExpression("custom", "square",
+    new ParameterExpression("x", FormulaType.Double)));
+var compiled = formula.Compile(operations);
+```
+
+The evaluator receives a `ReadOnlySpan<FormulaValue>` backed by context storage. It must not retain that span. Validate numeric/Boolean requirements inside the evaluator; arity is validated during compilation. Definitions can provide default return settings. `EvaluationStrategy.And`, `Or`, and `Conditional` opt into interpreter-provided lazy semantics; these strategies use the interpreter's logical behavior instead of invoking the delegate. Use the default eager strategy for custom calculations. Registration rejects duplicate names. Deserialization preserves operation names without invoking or resolving them, so a custom operation can round-trip before its registry is supplied to `Compile`.
+
+## Add a format
+
+Implement `IFormulaSerializer` (`Format`, `Serialize`, `Deserialize`) using the public expression model, then register an instance:
+
+```csharp
+var formats = FormulaSerializerRegistry.CreateDefault();
+formats.Register(new MyFormulaSerializer());
+string document = formats.Resolve("my-format").Serialize(formula);
+```
+
+Custom formats do not need to register CLR types or modify the evaluator. Honor `FormulaLimits` in custom readers/writers and avoid reflective APIs for AOT use.
+
+## Document structure and limits
+
+The document root is an expression. Operations have `namespace`, `operation`, `operands`, and optional `return_settings`. Parameters have `name`, `type`, and optional conversion flags. Constants have `type` and `value`, e.g. `{ "type": "decimal", "value": 0.125 }`. Values are written as JSON numbers/Booleans, with type metadata preserving the exact scalar type. Numeric parsing uses invariant culture. Unknown/duplicate fields and unknown types/modes are rejected.
+
+XML uses `<formula>` as the root, child elements for fields, and repeated `<operand>` elements inside `<operands>`. It has no attributes or XML namespaces; DTDs and external entities are prohibited.
+
+YAML supports block mappings/sequences (including indentless sequences), flow mappings/sequences over one or multiple lines, comments, plain scalars, single quotes with doubled apostrophes, JSON-compatible double quotes, and an optional `---`/`...` document boundary. Emitted YAML uses quoted strings. It deliberately rejects tags, anchors, aliases, directives, multiline scalar syntax (`|`/`>`), null values, and multiple documents. This is a **formula-oriented YAML subset**, not a general-purpose YAML implementation.
+
+Default limits: 64 expression levels, 10,000 expression nodes, 1,024 operands per operation, and 1,048,576 document characters. Supply `FormulaLimits` to serializers and `Compile` to change them (depth cannot exceed 256). Readers also bound syntax depth/node counts. Serialization uses temporary syntax storage; the document character limit is checked after output construction. These limits constrain ordinary inputs but are not a streaming memory quota. Compile validates operation availability, arity, parameter consistency, and structural limits. `FormulaException` reports document/compilation/evaluation errors; invalid API arguments and parameter conversions use normal .NET exceptions. Evaluation wraps arithmetic/type errors and preserves their inner exceptions; arbitrary exceptions thrown by custom delegates propagate.
+
+## Build, test, coverage, and AOT
+
+Install a .NET SDK capable of targeting .NET 8 or newer, plus .NET 6 and .NET 8 runtimes to run both test targets. C# language version is pinned to 10.0. .NET 6 is included for C# 10-era compatibility; use a supported runtime for production applications.
+
+```powershell
+dotnet build FormulaBuilder.sln -c Release
+./scripts/Check-Source.ps1
+./scripts/Test.ps1
+dotnet run --project samples/FormulaBuilder.AotSmoke -c Release
+dotnet publish samples/FormulaBuilder.AotSmoke -c Release -r win-x64 -p:PublishAot=true -o artifacts/aot
+./artifacts/aot/FormulaBuilder.AotSmoke.exe
+```
+
+`Test.ps1` runs both target frameworks, writes Cobertura reports under `artifacts/coverage`, and enforces 95% line / 85% branch coverage per target. xUnit and Coverlet are isolated to the test project. `Check-Source.ps1` is a source-level regression tripwire for prohibited APIs; Native AOT publication provides the compiler check. AOT/trim warnings are errors. The smoke executable disables default JSON reflective serialization and Native AOT reflection metadata (`IlcDisableReflection`), and verifies all three formats plus a custom operation. Native publication requires the platform's native compiler/linker; Windows needs Visual Studio C++ build tools. On Linux use `-r linux-x64` and run `./artifacts/aot/FormulaBuilder.AotSmoke`.
+
+The smoke project pins a patched .NET 8 native compiler/runtime (8.0.34) because older installed SDKs may select vulnerable compiler packages. The pin is local to the sample and may be updated using `NativeAotRuntimeVersion`; see [the .NET advisory](https://github.com/advisories/GHSA-p3jp-9v83-76w9). The runtime library itself adds no package references. Its .NET 8 target enables [AOT compatibility analysis](https://learn.microsoft.com/dotnet/core/deploying/native-aot/). The CI workflow runs tests/coverage and native smoke tests on Windows and Linux. Android/iOS/Mono AOT have not been device-tested in this workspace.
