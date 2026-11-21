@@ -1,0 +1,14 @@
+using System;
+using FormulaBuilder;
+using FormulaBuilder.Serialization;
+
+// Include the PrefixedJsonFormulaSerializer class from the preceding example.
+var formats = FormulaSerializerRegistry.CreateDefault();
+formats.Register(new PrefixedJsonFormulaSerializer());
+IFormulaSerializer serializer = formats.Resolve("prefixed-json");
+
+var formula = new Formula(new ConstantExpression(FormulaValue.From(42)));
+string document = serializer.Serialize(formula);
+Console.WriteLine(document); // formula-v1 followed by a JSON formula
+Formula loaded = serializer.Deserialize(document);
+Console.WriteLine(loaded.Compile().CreateContext().Evaluate().AsInt64()); // 42

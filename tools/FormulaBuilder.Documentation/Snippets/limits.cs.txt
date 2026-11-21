@@ -1,0 +1,25 @@
+using System;
+using FormulaBuilder;
+using FormulaBuilder.Serialization;
+
+var formula = new Formula(new OperationExpression("arithmetic", "divide",
+    new ConstantExpression(FormulaValue.From(1d)),
+    new ConstantExpression(FormulaValue.From(0d))));
+var serializer = new JsonFormulaSerializer();
+string document = serializer.Serialize(formula);
+
+var limits = new FormulaLimits(
+    maxDepth: 32, maxNodes: 1000, maxOperands: 64,
+    maxDocumentCharacters: 65536);
+try
+{
+    Formula loaded = serializer.Deserialize(document, limits);
+    CompiledFormula compiled = loaded.Compile(limits: limits);
+    compiled.CreateContext().Evaluate();
+}
+catch (FormulaException error)
+{
+    // Includes document/compile failures and wrapped arithmetic/type errors.
+    Console.WriteLine(error.Message);
+    Console.WriteLine(error.InnerException?.Message);
+}

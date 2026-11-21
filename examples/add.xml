@@ -1,0 +1,19 @@
+<formula>
+  <namespace>arithmetic</namespace>
+  <operation>add</operation>
+  <operands>
+    <operand>
+      <name>left_op</name>
+      <type>float</type>
+      <accepts_upcasting>true</accepts_upcasting>
+      <accepts_downcasting>true</accepts_downcasting>
+    </operand>
+    <operand>
+      <name>right_op</name>
+      <type>float</type>
+      <accepts_upcasting>true</accepts_upcasting>
+      <accepts_downcasting>true</accepts_downcasting>
+    </operand>
+  </operands>
+  <return_settings><mode>highest_precision_operand</mode></return_settings>
+</formula>

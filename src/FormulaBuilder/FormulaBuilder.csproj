@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishAot">
+  <PropertyGroup>
+    <TargetFrameworks>net6.0;net8.0</TargetFrameworks>
+    <Description>Typed, reflection-free, extensible formula evaluation and serialization.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <!-- A consuming executable owns AOT publication, including when this library is multi-targeted. -->
+    <PublishAot>false</PublishAot>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../examples/*" Pack="true" PackagePath="examples/" />
+  </ItemGroup>
+</Project>
