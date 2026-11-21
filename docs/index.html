@@ -5223,10 +5223,13 @@ catch (FormulaException error)
     <div class="code-block" data-filename="validation.ps1"><div class="code-toolbar"><span>PowerShell · repository root</span><span class="code-actions js-only"><button type="button" data-copy>Copy</button></span></div><pre tabindex="0"><code>dotnet build FormulaBuilder.sln -c Release
 ./scripts/Check-Source.ps1
 ./scripts/Test.ps1
+./scripts/Test-Aot.ps1 -RuntimeIdentifier win-x64
 ./scripts/Build-Documentation.ps1 -Check
 dotnet publish samples/FormulaBuilder.AotSmoke -c Release -r win-x64 -p:PublishAot=true -o artifacts/aot
 ./artifacts/aot/FormulaBuilder.AotSmoke.exe</code></pre></div>
     <p class="small-note">Run both unit-test targets with .NET 6 and .NET 8 runtimes installed. Use a supported runtime for production. Native publication needs the platform's compiler/linker. Use <code>linux-x64</code> and the extensionless executable on Linux. Windows x64 Native AOT has been exercised locally; Android/iOS/Mono AOT has not been device-tested. xUnit and Coverlet are development tools, separate from the shipped library.</p>
+    <p>The shared Native AOT test project requires a .NET 10 SDK and reuses the managed unit-test source files with xUnit's AOT packages. <code>Test-Aot.ps1</code> runs the managed baseline, publishes and executes an instrumented native test binary on the host platform, verifies matching case counts per test method, and enforces 95% library line coverage. It generates separate Cobertura, HTML, and Markdown reports under <code>artifacts/coverage/native-&lt;rid&gt;/&lt;run&gt;/</code>. CI uploads these reports and displays a native coverage summary.</p>
+    <p>Native branch coverage is checked against 85% when branch data is present. If the collector provides no branch data, the summary reports it as unavailable; the managed 85% branch threshold still applies. Different collectors and AOT trimming can change coverable line totals. The original uninstrumented native smoke tests and Java interop checks remain separate.</p>
   </section>
 
   <section class="guide-section" id="api">

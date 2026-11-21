@@ -16,16 +16,21 @@ limitations under the License.
 
 param(
     [double]$MinimumLineCoverage = 95,
-    [double]$MinimumBranchCoverage = 85
+    [double]$MinimumBranchCoverage = 85,
+    [string]$ResultsDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$runDirectory = Join-Path $projectRoot ('artifacts/coverage/' + [Guid]::NewGuid().ToString('N'))
+$runDirectory = if ($ResultsDirectory) { [IO.Path]::GetFullPath($ResultsDirectory, $projectRoot) }
+    else { Join-Path $projectRoot ('artifacts/coverage/' + [Guid]::NewGuid().ToString('N')) }
 Push-Location -LiteralPath $projectRoot
 try {
-    & dotnet test tests/FormulaBuilder.Tests/FormulaBuilder.Tests.csproj -c Release --collect 'XPlat Code Coverage' --settings coverage.runsettings --results-directory $runDirectory --nologo
+    & dotnet test tests/FormulaBuilder.Tests/FormulaBuilder.Tests.csproj -c Release --collect 'XPlat Code Coverage' --settings coverage.runsettings --logger trx --results-directory $runDirectory --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
-    $reports = @(Get-ChildItem -LiteralPath $runDirectory -Filter coverage.cobertura.xml -Recurse)
+    # TRX logging also copies attachments into deeper In/ folders; use the original collector reports.
+    $reports = @(Get-ChildItem -LiteralPath $runDirectory -Directory | ForEach-Object {
+        Get-ChildItem -LiteralPath $_.FullName -Filter coverage.cobertura.xml -File
+    })
     if ($reports.Count -ne 2) { throw 'Expected a coverage report for each target (.NET 6 and .NET 8).' }
     foreach ($report in $reports) {
         [xml]$coverageDocument = Get-Content -LiteralPath $report.FullName -Raw

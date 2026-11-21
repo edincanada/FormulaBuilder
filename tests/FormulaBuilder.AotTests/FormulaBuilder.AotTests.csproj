@@ -1,0 +1,40 @@
+<!--
+Copyright 2026 Ed Arvelaez
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <IsPackable>false</IsPackable>
+    <PublishAot>true</PublishAot>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <NativeAotRuntimeVersion Condition="'$(NativeAotRuntimeVersion)' == ''">10.0.14</NativeAotRuntimeVersion>
+    <RuntimeFrameworkVersion>$(NativeAotRuntimeVersion)</RuntimeFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="$(NativeAotRuntimeVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../FormulaBuilder.Tests/**/*.cs" Exclude="../FormulaBuilder.Tests/bin/**;../FormulaBuilder.Tests/obj/**" Link="SharedTests/%(RecursiveDir)%(Filename)%(Extension)" />
+    <ProjectReference Include="../../src/FormulaBuilder/FormulaBuilder.csproj" />
+    <PackageReference Include="xunit.v3.aot.mtp-off" Version="4.0.0" />
+    <!-- Keep the tested instrumenter/collector pair together; newer targets change AOT input handling. -->
+    <PackageReference Include="Microsoft.CodeCoverage.MSBuild" Version="18.9.0" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

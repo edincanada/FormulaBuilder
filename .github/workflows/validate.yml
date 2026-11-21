@@ -51,11 +51,14 @@ jobs:
       - name: Test license header maintenance
         shell: pwsh
         run: ./scripts/Test-LicenseHeaders.ps1
+      - name: Test native coverage report validation
+        shell: pwsh
+        run: ./scripts/Test-AotReports.ps1
       - name: Build solution
         run: dotnet build FormulaBuilder.sln -c Release --nologo
       - name: Test and enforce coverage
         shell: pwsh
-        run: ./scripts/Test.ps1
+        run: ./scripts/Test.ps1 -ResultsDirectory artifacts/coverage/managed
       - name: Validate documentation and compile its examples
         shell: pwsh
         run: ./scripts/Build-Documentation.ps1 -Check
@@ -67,6 +70,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes clang zlib1g-dev
+      - name: Run shared unit tests as Native AOT and report coverage
+        if: matrix.mode == 'native-aot'
+        shell: pwsh
+        run: ./scripts/Test-Aot.ps1 -RuntimeIdentifier ${{ matrix.rid }} -ManagedResultsDirectory artifacts/coverage/managed
       - name: Publish Native AOT with reflection disabled
         if: matrix.mode == 'native-aot'
         run: dotnet publish samples/FormulaBuilder.AotSmoke -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o artifacts/aot
@@ -99,4 +106,10 @@ jobs:
         if: always()
         with:
           name: coverage-${{ matrix.rid }}-${{ matrix.mode }}
-          path: artifacts/coverage/**/coverage.cobertura.xml
+          path: |
+            artifacts/coverage/**/coverage.cobertura.xml
+            artifacts/coverage/**/*.trx
+            artifacts/coverage/native-*/**/raw.cobertura.xml
+            artifacts/coverage/native-*/**/tests.xml
+            artifacts/coverage/native-*/**/Summary.md
+            artifacts/coverage/native-*/**/report/**
