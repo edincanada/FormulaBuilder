@@ -154,6 +154,8 @@ Default limits: 64 expression levels, 10,000 expression nodes, 1,024 operands pe
 
 Run `./scripts/Update-LicenseHeaders.ps1` with PowerShell 7 and Git to add or repair Apache 2.0 headers, or add `-Check` to report differences without writing files (CI uses this mode). The copyright year comes from each file's local filesystem last-modified date, not the current year or Git history. Updates preserve the last-modified timestamp, encoding/BOM, and existing line endings. A fresh checkout gives files new filesystem dates; run the updater after checkout when the year changes.
 
+In VS Code, press `Ctrl+Shift+P`, choose **Tasks: Run Task**, then **Copyright: Check headers**. The task runs the checker with `-Check` and displays its results in the terminal.
+
 The updater includes tracked and new nonignored files: C#, Java, C headers, JavaScript, CSS, PowerShell, C# `.cs.txt` snippets, HTML, XML/MSBuild/runsettings, YAML/workflows, Markdown, and `.gitignore`. It uses `/* */`, `<# #>`, `<!-- -->`, or `#` as appropriate, keeping shebangs and XML declarations first. JSON has no comment syntax and is skipped, along with archives, solution metadata, and ignored build outputs. Existing leading copyright notices for Ed Arvelaez are repaired in place; other leading comments are retained. Run `./scripts/Test-LicenseHeaders.ps1` for the isolated script regression checks.
 
 Install a .NET SDK capable of targeting .NET 8 or newer, plus .NET 6 and .NET 8 runtimes to run both test targets. C# language version is pinned to 10.0. .NET 6 is included for C# 10-era compatibility; use a supported runtime for production applications.
