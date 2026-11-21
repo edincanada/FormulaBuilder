@@ -49,10 +49,24 @@ public sealed class ValueTests
         Assert.Throws<ArithmeticException>(() => FormulaValue.From(double.PositiveInfinity));
     }
 
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(1.1f)]
+    [InlineData(-1.1f)]
+    [InlineData(16777215f)]
+    [InlineData(float.Epsilon)]
+    public void SingleToDecimalConversionsMatchTypedCSharpCasts(float value)
+    {
+        // A parameter keeps the expected cast on the target runtime instead of the compiler's host runtime.
+        var expected = checked((decimal)value);
+        var original = FormulaValue.From(value);
+        Assert.Equal(expected, original.AsDecimal());
+        Assert.Equal(FormulaValue.From(expected), original.ConvertTo(FormulaType.Decimal));
+    }
+
     [Fact]
     public void CheckedNumericConversionsMatchTypedCSharpCasts()
     {
-        Assert.Equal((decimal)1.1f, FormulaValue.From(1.1f).AsDecimal());
         Assert.Equal(16777215L, FormulaValue.From(16777215f).ConvertTo(FormulaType.Int64, true, true).AsInt64());
         Assert.Equal(999999999999999L, FormulaValue.From(999999999999999.9).ConvertTo(FormulaType.Int64, true, true).AsInt64());
         Assert.Equal(FormulaValue.From((float)decimal.MaxValue), FormulaValue.From(decimal.MaxValue).ConvertTo(FormulaType.Single, true, true));
