@@ -48,10 +48,14 @@ try {
     Invoke-Dotnet @('publish', 'tests/FormulaBuilder.AotTests/FormulaBuilder.AotTests.csproj', '-c', 'Release', '-r', $RuntimeIdentifier,
         '-p:AotMsCodeCoverageInstrumentation=true', '-o', $binaryDirectory, '--nologo')
     $executable = Join-Path $binaryDirectory $(if ($IsWindows) { 'FormulaBuilder.AotTests.exe' } else { 'FormulaBuilder.AotTests' })
-    # dotnet-coverage expects the entire child command as one argument. Quote paths with spaces.
-    $testCommand = '"' + $executable + '" -result-xml "' + $nativeResultsPath + '" -failSkips'
-    & dotnet tool run dotnet-coverage -- collect $testCommand --output $rawCoveragePath --output-format cobertura
+    # Pass paths as arguments, and stop collector option parsing before the xUnit switches.
+    $coverageArguments = @('collect', '--output', $rawCoveragePath, '--output-format', 'cobertura', '--',
+        $executable, '-result-xml', $nativeResultsPath, '-failSkips')
+    & dotnet tool run dotnet-coverage -- @coverageArguments
     $testExitCode = $LASTEXITCODE
+    if (-not (Test-Path -LiteralPath $rawCoveragePath -PathType Leaf)) {
+        throw "Native tests or coverage collection failed (exit $testExitCode); coverage report was not created: $rawCoveragePath"
+    }
     # Produce reports before enforcing test/coverage gates so failed runs remain reviewable.
     Invoke-Dotnet @('tool', 'run', 'reportgenerator', '--', "-reports:$rawCoveragePath", "-targetdir:$reportDirectory",
         '-assemblyfilters:+FormulaBuilder', '-reporttypes:Html;Cobertura;MarkdownSummaryGithub;TextSummary')
