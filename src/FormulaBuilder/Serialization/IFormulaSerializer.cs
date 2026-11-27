@@ -36,20 +36,35 @@ public interface IFormulaCollectionSerializer : IFormulaSerializer
 
 public sealed class FormulaSerializerRegistry
 {
+    private readonly object? _syncRoot;
     private readonly Dictionary<string, IFormulaSerializer> _formats = new(StringComparer.OrdinalIgnoreCase);
+    public FormulaSerializerRegistry() : this(false) { }
+    /// <summary>Synchronizes registration and resolution, but not calls to the serializers themselves.</summary>
+    public FormulaSerializerRegistry(bool threadSafe) { _syncRoot = threadSafe ? new object() : null; }
     public void Register(IFormulaSerializer serializer)
+    {
+        if (_syncRoot == null) { RegisterCore(serializer); return; }
+        lock (_syncRoot) RegisterCore(serializer);
+    }
+    private void RegisterCore(IFormulaSerializer serializer)
     {
         if (serializer == null) throw new ArgumentNullException(nameof(serializer));
         if (string.IsNullOrWhiteSpace(serializer.Format)) throw new ArgumentException("A format name is required.");
         if (!_formats.TryAdd(serializer.Format, serializer)) throw new ArgumentException($"Format '{serializer.Format}' is already registered.");
     }
-    public IFormulaSerializer Resolve(string format) => _formats.TryGetValue(format, out var serializer)
+    public IFormulaSerializer Resolve(string format)
+    {
+        if (_syncRoot == null) return ResolveCore(format);
+        lock (_syncRoot) return ResolveCore(format);
+    }
+    private IFormulaSerializer ResolveCore(string format) => _formats.TryGetValue(format, out var serializer)
         ? serializer : throw new FormulaException($"Unknown serialization format '{format}'.");
     public IFormulaCollectionSerializer ResolveCollection(string format) => Resolve(format) as IFormulaCollectionSerializer
         ?? throw new FormulaException($"Format '{format}' does not support multiple formulas.");
-    public static FormulaSerializerRegistry CreateDefault()
+    public static FormulaSerializerRegistry CreateDefault() => CreateDefault(false);
+    public static FormulaSerializerRegistry CreateDefault(bool threadSafe)
     {
-        var registry = new FormulaSerializerRegistry();
+        var registry = new FormulaSerializerRegistry(threadSafe);
         registry.Register(new JsonFormulaSerializer());
         registry.Register(new XmlFormulaSerializer());
         registry.Register(new YamlFormulaSerializer());

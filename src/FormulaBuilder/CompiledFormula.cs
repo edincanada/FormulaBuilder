@@ -43,7 +43,10 @@ public sealed class CompiledFormula
     { _nodes = nodes; _parameters = parameters; _parameterIndexes = indexes; _scratchLength = scratchLength; }
 
     internal static CompiledFormula Create(Formula formula, OperationRegistry operations, FormulaLimits limits)
-        => new Compilation(operations, limits).Compile(formula);
+    {
+        if (operations.SyncRoot == null) return new Compilation(operations, limits).Compile(formula);
+        lock (operations.SyncRoot) return new Compilation(operations, limits).Compile(formula);
+    }
 
     private sealed class Compilation
     {

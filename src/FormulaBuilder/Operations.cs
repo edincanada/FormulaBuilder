@@ -44,12 +44,21 @@ public sealed class OperationDefinition
     }
 }
 
-/// <summary>Explicit registration only. Configure before compiling; compiled formulas retain resolved definitions.</summary>
+/// <summary>Explicit registration with optional synchronization. Compiled formulas retain resolved definitions.</summary>
 public sealed class OperationRegistry
 {
+    internal object? SyncRoot { get; }
     private readonly Dictionary<(string, string), OperationDefinition> _operations = new();
     private readonly Dictionary<(string, string), FormulaOperationDefinition> _formulas = new();
+    public OperationRegistry() : this(false) { }
+    /// <summary>When enabled, synchronizes registration, resolution, and complete compilations.</summary>
+    public OperationRegistry(bool threadSafe) { SyncRoot = threadSafe ? new object() : null; }
     public void Register(OperationDefinition operation)
+    {
+        if (SyncRoot == null) { RegisterCore(operation); return; }
+        lock (SyncRoot) RegisterCore(operation);
+    }
+    private void RegisterCore(OperationDefinition operation)
     {
         if (operation == null) throw new ArgumentNullException(nameof(operation));
         if (_formulas.ContainsKey((operation.Namespace, operation.Name)) || !_operations.TryAdd((operation.Namespace, operation.Name), operation))
@@ -57,12 +66,22 @@ public sealed class OperationRegistry
     }
     public void RegisterFormula(FormulaOperationDefinition formula)
     {
+        if (SyncRoot == null) { RegisterFormulaCore(formula); return; }
+        lock (SyncRoot) RegisterFormulaCore(formula);
+    }
+    private void RegisterFormulaCore(FormulaOperationDefinition formula)
+    {
         if (formula == null) throw new ArgumentNullException(nameof(formula));
         EnsureAvailable(formula.Namespace, formula.Name);
         _formulas.Add((formula.Namespace, formula.Name), formula);
     }
     /// <summary>Registers a collection atomically. Dependencies are resolved when compiling.</summary>
     public void RegisterFormulas(IReadOnlyList<FormulaOperationDefinition> formulas)
+    {
+        if (SyncRoot == null) { RegisterFormulasCore(formulas); return; }
+        lock (SyncRoot) RegisterFormulasCore(formulas);
+    }
+    private void RegisterFormulasCore(IReadOnlyList<FormulaOperationDefinition> formulas)
     {
         if (formulas == null) throw new ArgumentNullException(nameof(formulas));
         var pending = new Dictionary<(string, string), FormulaOperationDefinition>();
@@ -81,22 +100,41 @@ public sealed class OperationRegistry
             throw new ArgumentException($"Operation '{ns}.{name}' is already registered.");
     }
     public FormulaOperationDefinition ResolveFormula(string @namespace, string name)
+    {
+        if (SyncRoot == null) return ResolveFormulaCore(@namespace, name);
+        lock (SyncRoot) return ResolveFormulaCore(@namespace, name);
+    }
+    private FormulaOperationDefinition ResolveFormulaCore(string @namespace, string name)
         => _formulas.TryGetValue((@namespace, name), out var formula) ? formula
             : throw new FormulaException($"Unknown formula operation '{@namespace}.{name}'.");
     internal bool TryResolveFormula(string ns, string name, out FormulaOperationDefinition formula)
-        => _formulas.TryGetValue((ns, name), out formula!);
+    {
+        if (SyncRoot == null) return _formulas.TryGetValue((ns, name), out formula!);
+        lock (SyncRoot) return _formulas.TryGetValue((ns, name), out formula!);
+    }
     public CompiledFormula Compile(string @namespace, string name, FormulaLimits? limits = null)
+    {
+        if (SyncRoot == null) return CompileCore(@namespace, name, limits);
+        lock (SyncRoot) return CompileCore(@namespace, name, limits);
+    }
+    private CompiledFormula CompileCore(string @namespace, string name, FormulaLimits? limits)
     {
         var definition = ResolveFormula(@namespace, name);
         var operands = new Expression[definition.Parameters.Count];
         for (int i = 0; i < operands.Length; i++) operands[i] = definition.Parameters[i];
         return new Formula(new OperationExpression(@namespace, name, operands)).Compile(this, limits);
     }
-    public OperationDefinition Resolve(string @namespace, string name) => _operations.TryGetValue((@namespace, name), out var operation)
-        ? operation : throw new FormulaException($"Unknown operation '{@namespace}.{name}'.");
-    public static OperationRegistry CreateDefault()
+    public OperationDefinition Resolve(string @namespace, string name)
     {
-        var registry = new OperationRegistry();
+        if (SyncRoot == null) return ResolveCore(@namespace, name);
+        lock (SyncRoot) return ResolveCore(@namespace, name);
+    }
+    private OperationDefinition ResolveCore(string @namespace, string name) => _operations.TryGetValue((@namespace, name), out var operation)
+        ? operation : throw new FormulaException($"Unknown operation '{@namespace}.{name}'.");
+    public static OperationRegistry CreateDefault() => CreateDefault(false);
+    public static OperationRegistry CreateDefault(bool threadSafe)
+    {
+        var registry = new OperationRegistry(threadSafe);
         BuiltInOperations.Register(registry);
         return registry;
     }
