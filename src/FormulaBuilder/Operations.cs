@@ -48,11 +48,49 @@ public sealed class OperationDefinition
 public sealed class OperationRegistry
 {
     private readonly Dictionary<(string, string), OperationDefinition> _operations = new();
+    private readonly Dictionary<(string, string), FormulaOperationDefinition> _formulas = new();
     public void Register(OperationDefinition operation)
     {
         if (operation == null) throw new ArgumentNullException(nameof(operation));
-        if (!_operations.TryAdd((operation.Namespace, operation.Name), operation))
+        if (_formulas.ContainsKey((operation.Namespace, operation.Name)) || !_operations.TryAdd((operation.Namespace, operation.Name), operation))
             throw new ArgumentException($"Operation '{operation.Namespace}.{operation.Name}' is already registered.");
+    }
+    public void RegisterFormula(FormulaOperationDefinition formula)
+    {
+        if (formula == null) throw new ArgumentNullException(nameof(formula));
+        EnsureAvailable(formula.Namespace, formula.Name);
+        _formulas.Add((formula.Namespace, formula.Name), formula);
+    }
+    /// <summary>Registers a collection atomically. Dependencies are resolved when compiling.</summary>
+    public void RegisterFormulas(IReadOnlyList<FormulaOperationDefinition> formulas)
+    {
+        if (formulas == null) throw new ArgumentNullException(nameof(formulas));
+        var pending = new Dictionary<(string, string), FormulaOperationDefinition>();
+        foreach (var formula in formulas)
+        {
+            if (formula == null) throw new ArgumentException("Null formula.", nameof(formulas));
+            EnsureAvailable(formula.Namespace, formula.Name);
+            if (!pending.TryAdd((formula.Namespace, formula.Name), formula))
+                throw new ArgumentException($"Duplicate operation '{formula.Namespace}.{formula.Name}'.");
+        }
+        foreach (var entry in pending) _formulas.Add(entry.Key, entry.Value);
+    }
+    private void EnsureAvailable(string ns, string name)
+    {
+        if (_operations.ContainsKey((ns, name)) || _formulas.ContainsKey((ns, name)))
+            throw new ArgumentException($"Operation '{ns}.{name}' is already registered.");
+    }
+    public FormulaOperationDefinition ResolveFormula(string @namespace, string name)
+        => _formulas.TryGetValue((@namespace, name), out var formula) ? formula
+            : throw new FormulaException($"Unknown formula operation '{@namespace}.{name}'.");
+    internal bool TryResolveFormula(string ns, string name, out FormulaOperationDefinition formula)
+        => _formulas.TryGetValue((ns, name), out formula!);
+    public CompiledFormula Compile(string @namespace, string name, FormulaLimits? limits = null)
+    {
+        var definition = ResolveFormula(@namespace, name);
+        var operands = new Expression[definition.Parameters.Count];
+        for (int i = 0; i < operands.Length; i++) operands[i] = definition.Parameters[i];
+        return new Formula(new OperationExpression(@namespace, name, operands)).Compile(this, limits);
     }
     public OperationDefinition Resolve(string @namespace, string name) => _operations.TryGetValue((@namespace, name), out var operation)
         ? operation : throw new FormulaException($"Unknown operation '{@namespace}.{name}'.");

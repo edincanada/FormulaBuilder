@@ -15,6 +15,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -23,30 +24,48 @@ using System.Xml;
 namespace FormulaBuilder.Serialization;
 
 /// <summary>Schema-driven XML using XmlReader/XmlWriter; DTDs and external entities are disabled.</summary>
-public sealed class XmlFormulaSerializer : IFormulaSerializer
+public sealed class XmlFormulaSerializer : IFormulaCollectionSerializer
 {
     public string Format => "xml";
+    public string SerializeFormulas(IReadOnlyList<FormulaOperationDefinition> formulas, FormulaLimits? limits = null)
+    {
+        limits ??= FormulaLimits.Default;
+        return WriteDocument("formulas", FormulaDocument.WriteFormulas(formulas, limits), limits);
+    }
+    public FormulaOperationDefinition[] DeserializeFormulas(string document, FormulaLimits? limits = null)
+    {
+        limits ??= FormulaLimits.Default;
+        return FormulaDocument.ReadFormulas(ReadDocument(document, "formulas", limits), limits);
+    }
+
     public string Serialize(Formula formula, FormulaLimits? limits = null)
     {
         limits ??= FormulaLimits.Default;
-        var node = FormulaDocument.Write(formula, limits);
+        return WriteDocument("formula", FormulaDocument.Write(formula, limits), limits);
+    }
+    private static string WriteDocument(string root, DocumentNode node, FormulaLimits limits)
+    {
         var text = new StringBuilder();
         using (var output = new StringWriter(text, CultureInfo.InvariantCulture))
         using (var writer = XmlWriter.Create(output, new XmlWriterSettings { OmitXmlDeclaration = true, Indent = true }))
-            Write(writer, "formula", node);
+            Write(writer, root, node);
         return FormulaDocument.CheckOutput(text.ToString(), limits);
     }
     private static void Write(XmlWriter writer, string name, DocumentNode node)
     {
         writer.WriteStartElement(name);
         if (node.Properties != null) foreach (var pair in node.Properties) Write(writer, pair.Key, pair.Value);
-        else if (node.Items != null) for (int i = 0; i < node.Items.Count; i++) Write(writer, "operand", node.Items[i]);
+        else if (node.Items != null) for (int i = 0; i < node.Items.Count; i++) Write(writer, name == "formulas" ? "formula" : name == "parameters" ? "parameter" : "operand", node.Items[i]);
         else writer.WriteString(node.Scalar!);
         writer.WriteEndElement();
     }
     public Formula Deserialize(string document, FormulaLimits? limits = null)
     {
         limits ??= FormulaLimits.Default;
+        return FormulaDocument.Read(ReadDocument(document, "formula", limits), limits);
+    }
+    private static DocumentNode ReadDocument(string document, string root, FormulaLimits limits)
+    {
         FormulaDocument.CheckInput(document, limits);
         try
         {
@@ -57,11 +76,11 @@ public sealed class XmlFormulaSerializer : IFormulaSerializer
                 IgnoreWhitespace = true, MaxCharactersInDocument = limits.MaxDocumentCharacters
             });
             reader.MoveToContent();
-            if (reader.Name != "formula") throw new FormulaException("XML root must be <formula>.");
+            if (reader.Name != root) throw new FormulaException($"XML root must be <{root}>.");
             int count = 0;
             var node = Read(reader, limits, ref count);
             if (reader.MoveToContent() != XmlNodeType.None) throw new FormulaException("Trailing XML content.");
-            return FormulaDocument.Read(node, limits);
+            return node;
         }
         catch (XmlException ex) { throw new FormulaException("Invalid XML: " + ex.Message, ex); }
     }
@@ -70,8 +89,8 @@ public sealed class XmlFormulaSerializer : IFormulaSerializer
         if (reader.Depth > limits.MaxDepth * 3 + 4 || ++count > limits.MaxNodes * 16L + 32) throw new FormulaException("Document depth or node limit exceeded.");
         if (reader.HasAttributes || reader.NamespaceURI.Length != 0) throw new FormulaException("Formula XML does not use attributes or XML namespaces.");
         string name = reader.Name;
-        bool sequence = name == "operands";
-        bool mapping = name is "formula" or "operand" or "return_settings";
+        bool sequence = name is "operands" or "formulas" or "parameters";
+        bool mapping = name is "formula" or "operand" or "return_settings" or "parameter" or "body";
         if (!sequence && !mapping) return DocumentNode.Text(reader.ReadElementContentAsString());
         var node = sequence ? DocumentNode.Sequence() : DocumentNode.Map();
         bool empty = reader.IsEmptyElement;
@@ -80,7 +99,8 @@ public sealed class XmlFormulaSerializer : IFormulaSerializer
         while (reader.MoveToContent() == XmlNodeType.Element)
         {
             string child = reader.Name;
-            if (sequence && child != "operand") throw new FormulaException("Operands must contain <operand> elements.");
+            string item = name == "formulas" ? "formula" : name == "parameters" ? "parameter" : "operand";
+            if (sequence && child != item) throw new FormulaException($"{name} must contain <{item}> elements.");
             var value = Read(reader, limits, ref count);
             if (sequence) node.Items!.Add(value); else node.Add(child, value);
         }

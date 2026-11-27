@@ -40,6 +40,62 @@ internal sealed class DocumentNode
 
 internal static class FormulaDocument
 {
+    internal static DocumentNode WriteFormulas(IReadOnlyList<FormulaOperationDefinition> formulas, FormulaLimits limits)
+    {
+        if (formulas == null) throw new ArgumentNullException(nameof(formulas));
+        var root = DocumentNode.Sequence();
+        int count = 0;
+        foreach (var definition in formulas)
+        {
+            if (definition == null) throw new ArgumentException("Null formula.", nameof(formulas));
+            CountDefinition(definition.Parameters.Count, limits, ref count);
+            var node = DocumentNode.Map();
+            node.Add("namespace", DocumentNode.Text(definition.Namespace));
+            node.Add("name", DocumentNode.Text(definition.Name));
+            var parameters = DocumentNode.Sequence();
+            foreach (var parameter in definition.Parameters) parameters.Items!.Add(WriteParameter(parameter));
+            node.Add("parameters", parameters);
+            node.Add("body", WriteExpression(definition.Body.Root, 1, limits, ref count));
+            if (definition.DefaultReturnSettings.HasValue)
+                node.Add("return_settings", WriteReturnSettings(definition.DefaultReturnSettings.Value));
+            root.Items!.Add(node);
+        }
+        return root;
+    }
+
+    internal static FormulaOperationDefinition[] ReadFormulas(DocumentNode root, FormulaLimits limits)
+    {
+        try
+        {
+            var items = root.Items ?? throw new FormulaException("Formulas must be a sequence/array.");
+            var definitions = new FormulaOperationDefinition[items.Count];
+            int count = 0;
+            for (int i = 0; i < definitions.Length; i++)
+            {
+                var node = items[i];
+                Fields(node, "namespace", "name", "parameters", "body", "return_settings");
+                var declarations = node.Required("parameters").Items ?? throw new FormulaException("Parameters must be a sequence/array.");
+                CountDefinition(declarations.Count, limits, ref count);
+                var parameters = new ParameterExpression[declarations.Count];
+                for (int p = 0; p < parameters.Length; p++) parameters[p] = ReadParameter(declarations[p]);
+                ReturnSettings? settings = node.Properties!.TryGetValue("return_settings", out var returns) ? ReadReturnSettings(returns) : null;
+                definitions[i] = new FormulaOperationDefinition(node.Required("namespace").TextValue(), node.Required("name").TextValue(),
+                    new Formula(ReadExpression(node.Required("body"), 1, limits, ref count)), parameters, settings);
+            }
+            return definitions;
+        }
+        catch (FormulaException) { throw; }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        { throw new FormulaException("Invalid formula collection: " + ex.Message, ex); }
+    }
+
+    private static void CountDefinition(int parameters, FormulaLimits limits, ref int count)
+    {
+        if (parameters > limits.MaxOperands || (long)count + parameters + 1 > limits.MaxNodes)
+            throw new FormulaException("Formula collection node or parameter limit exceeded.");
+        count += parameters + 1;
+    }
+
     internal static void CheckInput(string document, FormulaLimits limits)
     {
         if (document == null) throw new ArgumentNullException(nameof(document));
@@ -158,11 +214,11 @@ internal static class FormulaDocument
         if (!node.Properties!.TryGetValue(name, out var value)) return fallback;
         return value.TextValue() switch { "true" => true, "false" => false, _ => throw new FormulaException($"Invalid Boolean field '{name}'.") };
     }
-    private static void Fields(DocumentNode node, string a, string b, string? c = null, string? d = null)
+    private static void Fields(DocumentNode node, string a, string? b = null, string? c = null, string? d = null, string? e = null)
     {
         if (node.Properties == null) throw new FormulaException("Expected a mapping/object.");
         foreach (var pair in node.Properties)
-            if (pair.Key != a && pair.Key != b && pair.Key != c && pair.Key != d) throw new FormulaException($"Unknown field '{pair.Key}'.");
+            if (pair.Key != a && pair.Key != b && pair.Key != c && pair.Key != d && pair.Key != e) throw new FormulaException($"Unknown field '{pair.Key}'.");
     }
     internal static string TypeName(FormulaType type) => type switch
     {

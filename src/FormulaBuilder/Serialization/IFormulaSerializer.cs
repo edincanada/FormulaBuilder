@@ -27,6 +27,13 @@ public interface IFormulaSerializer
     Formula Deserialize(string document, FormulaLimits? limits = null);
 }
 
+/// <summary>Optional collection support, preserving existing custom single-formula serializers.</summary>
+public interface IFormulaCollectionSerializer : IFormulaSerializer
+{
+    string SerializeFormulas(IReadOnlyList<FormulaOperationDefinition> formulas, FormulaLimits? limits = null);
+    FormulaOperationDefinition[] DeserializeFormulas(string document, FormulaLimits? limits = null);
+}
+
 public sealed class FormulaSerializerRegistry
 {
     private readonly Dictionary<string, IFormulaSerializer> _formats = new(StringComparer.OrdinalIgnoreCase);
@@ -38,6 +45,8 @@ public sealed class FormulaSerializerRegistry
     }
     public IFormulaSerializer Resolve(string format) => _formats.TryGetValue(format, out var serializer)
         ? serializer : throw new FormulaException($"Unknown serialization format '{format}'.");
+    public IFormulaCollectionSerializer ResolveCollection(string format) => Resolve(format) as IFormulaCollectionSerializer
+        ?? throw new FormulaException($"Format '{format}' does not support multiple formulas.");
     public static FormulaSerializerRegistry CreateDefault()
     {
         var registry = new FormulaSerializerRegistry();

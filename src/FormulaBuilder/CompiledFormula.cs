@@ -29,6 +29,9 @@ public sealed class CompiledFormula
         internal int[] Children = Array.Empty<int>();
         internal int ParameterIndex;
         internal int ScratchOffset;
+        internal FormulaOperationDefinition? FormulaOperation;
+        internal int BodyIndex;
+        internal int LocalSlot = -1;
     }
     private readonly Node[] _nodes;
     private readonly ParameterExpression[] _parameters;
@@ -50,6 +53,8 @@ public sealed class CompiledFormula
         private readonly List<ParameterExpression> _parameters = new();
         private readonly Dictionary<string, int> _indexes = new(StringComparer.Ordinal);
         private int _scratchLength;
+        private Dictionary<string, (ParameterExpression Parameter, int Slot)>? _locals;
+        private readonly List<(string Namespace, string Name)> _callPath = new();
 
         internal Compilation(OperationRegistry operations, FormulaLimits limits)
         { _operations = operations; _limits = limits; }
@@ -68,10 +73,21 @@ public sealed class CompiledFormula
             var node = new Node { Expression = expression };
             _nodes.Add(node);
             if (expression is ParameterExpression parameter)
-                node.ParameterIndex = RegisterParameter(parameter);
+                CompileParameter(node, parameter);
             else if (expression is OperationExpression call)
                 CompileOperation(node, call, depth);
             return index;
+        }
+
+        private void CompileParameter(Node node, ParameterExpression parameter)
+        {
+            if (_locals == null) { node.ParameterIndex = RegisterParameter(parameter); return; }
+            if (!_locals.TryGetValue(parameter.Name, out var local))
+                throw new FormulaException($"Undeclared parameter '{parameter.Name}'.");
+            var declared = local.Parameter;
+            if (declared.Type != parameter.Type || declared.AcceptsUpcasting != parameter.AcceptsUpcasting || declared.AcceptsDowncasting != parameter.AcceptsDowncasting)
+                throw new FormulaException($"Parameter '{parameter.Name}' has conflicting declarations.");
+            node.LocalSlot = local.Slot;
         }
 
         private int RegisterParameter(ParameterExpression parameter)
@@ -93,6 +109,11 @@ public sealed class CompiledFormula
 
         private void CompileOperation(Node node, OperationExpression call, int depth)
         {
+            if (_operations.TryResolveFormula(call.Namespace, call.Operation, out var formula))
+            {
+                CompileFormulaOperation(node, call, formula, depth);
+                return;
+            }
             var operation = _operations.Resolve(call.Namespace, call.Operation);
             if (call.Operands.Count < operation.MinOperands || call.Operands.Count > operation.MaxOperands || call.Operands.Count > _limits.MaxOperands)
                 throw new FormulaException($"Invalid operand count for '{call.Namespace}.{call.Operation}'.");
@@ -102,6 +123,34 @@ public sealed class CompiledFormula
             node.Children = new int[call.Operands.Count];
             for (int i = 0; i < node.Children.Length; i++)
                 node.Children[i] = Visit(call.Operands[i], depth + 1);
+        }
+
+        private string FormatCallPath()
+        {
+            var names = new string[_callPath.Count];
+            for (int i = 0; i < names.Length; i++) names[i] = _callPath[i].Namespace + "." + _callPath[i].Name;
+            return string.Join(" -> ", names);
+        }
+
+        private void CompileFormulaOperation(Node node, OperationExpression call, FormulaOperationDefinition formula, int depth)
+        {
+            string key = formula.Namespace + "." + formula.Name;
+            if (_callPath.Contains((formula.Namespace, formula.Name))) throw new FormulaException("Circular formula dependency: " + FormatCallPath() + " -> " + key);
+            if (call.Operands.Count != formula.Parameters.Count || call.Operands.Count > _limits.MaxOperands)
+                throw new FormulaException($"Invalid operand count for '{key}'.");
+            node.FormulaOperation = formula;
+            node.ScratchOffset = _scratchLength;
+            _scratchLength = checked(_scratchLength + call.Operands.Count);
+            node.Children = new int[call.Operands.Count];
+            // Arguments belong to the caller's scope, before entering the callee.
+            for (int i = 0; i < node.Children.Length; i++) node.Children[i] = Visit(call.Operands[i], depth + 1);
+            var previous = _locals;
+            _locals = new(StringComparer.Ordinal);
+            for (int i = 0; i < formula.Parameters.Count; i++)
+                _locals.Add(formula.Parameters[i].Name, (formula.Parameters[i], node.ScratchOffset + i));
+            _callPath.Add((formula.Namespace, formula.Name));
+            try { node.BodyIndex = Visit(formula.Body.Root, depth + 1); }
+            finally { _callPath.RemoveAt(_callPath.Count - 1); _locals = previous; }
         }
     }
 
@@ -135,6 +184,7 @@ public sealed class CompiledFormula
             return EvaluateParameter(node, parameter, context);
 
         var call = (OperationExpression)node.Expression;
+        if (node.FormulaOperation != null) return EvaluateFormulaOperation(node, call, context);
         var operation = node.Operation!;
         var settings = call.ReturnSettings ?? operation.DefaultReturnSettings;
         if (operation.Strategy == EvaluationStrategy.Conditional)
@@ -146,8 +196,25 @@ public sealed class CompiledFormula
 
     private static FormulaValue EvaluateParameter(Node node, ParameterExpression parameter, EvaluationContext context)
     {
+        if (node.LocalSlot >= 0) return context.Scratch[node.LocalSlot];
         if (!context.Assigned[node.ParameterIndex]) throw new FormulaException($"Parameter '{parameter.Name}' is missing.");
         return context.Values[node.ParameterIndex];
+    }
+
+    private FormulaValue EvaluateFormulaOperation(Node node, OperationExpression call, EvaluationContext context)
+    {
+        var definition = node.FormulaOperation!;
+        FormulaType highest = FormulaType.Boolean;
+        for (int i = 0; i < node.Children.Length; i++)
+        {
+            var value = EvaluateNode(node.Children[i], context);
+            var parameter = definition.Parameters[i];
+            var converted = value.ConvertTo(parameter.Type, parameter.AcceptsUpcasting, parameter.AcceptsDowncasting);
+            if (converted.Type > highest) highest = converted.Type;
+            context.Scratch[node.ScratchOffset + i] = converted;
+        }
+        var result = EvaluateNode(node.BodyIndex, context);
+        return ApplyReturn(result, call.ReturnSettings ?? definition.DefaultReturnSettings, node.Children.Length == 0 ? result.Type : highest);
     }
 
     private FormulaValue EvaluateConditional(Node node, EvaluationContext context, ReturnSettings? settings)

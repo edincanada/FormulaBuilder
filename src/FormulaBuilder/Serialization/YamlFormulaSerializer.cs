@@ -22,9 +22,23 @@ namespace FormulaBuilder.Serialization;
 
 /// <summary>Formula-oriented YAML: block/flow mappings and sequences, plain and quoted scalars.</summary>
 /// <remarks>Tags, anchors, aliases, directives, multiple documents and multiline scalars are rejected.</remarks>
-public sealed class YamlFormulaSerializer : IFormulaSerializer
+public sealed class YamlFormulaSerializer : IFormulaCollectionSerializer
 {
     public string Format => "yaml";
+    public string SerializeFormulas(IReadOnlyList<FormulaOperationDefinition> formulas, FormulaLimits? limits = null)
+    {
+        limits ??= FormulaLimits.Default;
+        var text = new StringBuilder();
+        Write(text, FormulaDocument.WriteFormulas(formulas, limits), 0);
+        return FormulaDocument.CheckOutput(text.ToString(), limits);
+    }
+    public FormulaOperationDefinition[] DeserializeFormulas(string document, FormulaLimits? limits = null)
+    {
+        limits ??= FormulaLimits.Default;
+        FormulaDocument.CheckInput(document, limits);
+        return FormulaDocument.ReadFormulas(new YamlParser(document, limits).Read(), limits);
+    }
+
     public string Serialize(Formula formula, FormulaLimits? limits = null)
     {
         limits ??= FormulaLimits.Default;
@@ -46,6 +60,7 @@ public sealed class YamlFormulaSerializer : IFormulaSerializer
         }
         else if (node.Items != null)
         {
+            if (node.Items.Count == 0) text.Append(' ', indent).Append("[]\n");
             for (int i = 0; i < node.Items.Count; i++)
             { text.Append(' ', indent).Append("-\n"); Write(text, node.Items[i], indent + 2); }
         }

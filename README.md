@@ -18,7 +18,7 @@ limitations under the License.
 
 A C# 10 library for creating, loading, saving, and repeatedly evaluating typed scalar formulas. Targets `net6.0` and `net8.0`; the .NET 8 assembly can be consumed by newer .NET applications, including Native AOT applications.
 
-The runtime library has **no third-party package dependencies, LINQ, reflection calls, `dynamic`, expression-tree compilation, assembly scanning, or reflective serializers**. Operations are explicitly registered delegates. JSON uses `Utf8JsonReader`/`Utf8JsonWriter`; XML uses `XmlReader`/`XmlWriter`; YAML uses a schema-oriented reader/writer in this repository. These are ordinary BCL token APIs, rather than object serializers. Test discovery and coverage packages are development dependencies only and are not shipped with the library.
+The runtime library has **no third-party package dependencies, LINQ, reflection calls, `dynamic`, expression-tree compilation, assembly scanning, or reflective serializers**. Operations are explicitly registered delegates or formula definitions. JSON uses `Utf8JsonReader`/`Utf8JsonWriter`; XML uses `XmlReader`/`XmlWriter`; YAML uses a schema-oriented reader/writer in this repository. These are ordinary BCL token APIs, rather than object serializers. Test discovery and coverage packages are development dependencies only and are not shipped with the library.
 
 Open [the HTML developer documentation](docs/index.html) directly in your browser for usage and extension guides, a searchable reference for all 61 operations, C#/JSON/XML/YAML examples, and six nested-formula recipes. The [downloadable example bundle](docs/examples.zip) contains the complete programs and equivalent serialized documents. Everything works offline.
 
@@ -113,6 +113,33 @@ Fixed mode converts the finished result to the named type, allowing numeric upca
 Trigonometry uses radians; `atan2` takes `(y, x)`. `log(x)` is natural logarithm; `log(x, base)` supplies a base. `round(value[, digits])` uses midpoint-to-even and an integer digits operand (0–15 for Single/Double, 0–28 for Decimal). `clamp(value, minimum, maximum)` rejects inverted bounds.
 
 `add` and `multiply` require at least two operands. Aggregates/min/max require at least one; sample variance/deviation require at least two. Mean and variance use incremental algorithms; all statistical results still have the limits of Double arithmetic. `variance`/`stddev` use the population denominator; `_sample` uses n−1. `and` and `or` evaluate operands left to right with short circuiting. `if(condition, trueExpression, falseExpression)` evaluates only one branch. `xor` is eager. Equality compares Boolean pairs or promoted numeric pairs; it does not apply an epsilon.
+
+## Formula operations and serialization
+
+Reusable formulas are named operations with an ordered parameter signature and an expression body. Invoke them with the same `namespace`, `operation`, and `operands` structure as built-ins. Serialize arrays or lists of definitions directly; definitions can share a namespace or use different namespaces.
+
+The [quadratic JSON](examples/quadratic-formulas.json), [XML](examples/quadratic-formulas.xml), and [YAML](examples/quadratic-formulas.yaml) documents each contain `roots.positive`, which calls `math.discriminant`. Load and run one as follows:
+
+```csharp
+var serializer = FormulaSerializerRegistry.CreateDefault().ResolveCollection("json");
+var formulas = serializer.DeserializeFormulas(File.ReadAllText("examples/quadratic-formulas.json"));
+var operations = OperationRegistry.CreateDefault();
+operations.RegisterFormulas(formulas);
+var context = operations.Compile("roots", "positive").CreateContext();
+context.SetParameter("a", FormulaValue.From(1d));
+context.SetParameter("b", FormulaValue.From(-3d));
+context.SetParameter("c", FormulaValue.From(2d));
+Console.WriteLine(context.Evaluate()); // 2
+string saved = serializer.SerializeFormulas(formulas);
+```
+
+Use `new FormulaOperationDefinition(namespace, name, body, parameters, defaultReturnSettings?)` and `RegisterFormula` to register an individual definition. `parameters` is an ordered array of `ParameterExpression` declarations. Operand positions bind to that order. Arguments are evaluated once eagerly, converted using those declarations, and stored in local parameter slots. Repeated parameter references in the body must match their declaration; undeclared parameters are rejected. Definition return settings apply unless the invocation overrides them; otherwise the body's natural result type is preserved.
+
+JSON/YAML documents contain an array of definitions with `namespace`, `name`, `parameters`, `body`, and optional `return_settings`. XML uses a `<formulas>` root containing `<formula>...</formula>` elements; signatures use `<parameters><parameter>...</parameter></parameters>`. Each definition includes its own namespace explicitly.
+
+Registration is atomic and rejects duplicate operation identities across formula and delegate operations. Dependencies resolve during compilation, so files and definitions may be registered in any order. Register all required formulas before compiling. Missing operations and circular dependencies fail compilation. Calls retain their operation identities when serialized; loading does not read other files or URLs. Node/depth limits apply across expanded calls during compilation, and collection document node limits include every definition, parameter declaration, and body. Compiled plans retain resolved definitions and allocate execution storage per context, supporting independent concurrent contexts and zero-allocation warmed evaluation.
+
+Existing single-formula documents and `IFormulaSerializer` implementations remain supported. Collection support is available through `IFormulaCollectionSerializer`, implemented by all three built-in formats.
 
 ## Add an operation
 

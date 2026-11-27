@@ -68,6 +68,23 @@ internal static class Program
         var archive = BuildExampleArchive(all);
         var snippets = ReadSnippets(root);
         AddGuideFiles(archive, snippets);
+        foreach (string format in new[] { "json", "xml", "yaml" })
+        {
+            string document = File.ReadAllText(Path.Combine(root, "examples/quadratic-formulas." + format));
+            var serializer = FormulaSerializerRegistry.CreateDefault().ResolveCollection(format);
+            var loaded = serializer.DeserializeFormulas(document);
+            string canonical = serializer.SerializeFormulas(loaded);
+            if (canonical != serializer.SerializeFormulas(serializer.DeserializeFormulas(canonical)))
+                throw new InvalidOperationException("Formula collection round trip failed: " + format);
+            var operationsForDocument = OperationRegistry.CreateDefault();
+            operationsForDocument.RegisterFormulas(loaded);
+            var context = operationsForDocument.Compile("roots", "positive").CreateContext();
+            context.SetParameter("a", FormulaValue.From(1d));
+            context.SetParameter("b", FormulaValue.From(-3d));
+            context.SetParameter("c", FormulaValue.From(2d));
+            if (context.Evaluate().AsDouble() != 2d) throw new InvalidOperationException("Formula collection result failed: " + format);
+            archive.Add("formula-collection/quadratic-formulas." + format, document);
+        }
         string html = File.ReadAllText(templatePath)
             .Replace("@@OPERATION_COUNT@@", operationCount.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("@@EXAMPLE_COUNT@@", operations.Count.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
@@ -178,7 +195,7 @@ internal static class Program
     private static Dictionary<string, string> ReadSnippets(string root)
     {
         var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
-        string[] names = { "load", "reuse", "returns", "limits", "format-class", "format-usage" };
+        string[] names = { "load", "reuse", "returns", "limits", "format-class", "format-usage", "formula-collection" };
         foreach (string name in names)
             snippets.Add(name, File.ReadAllText(Path.Combine(root, "tools/FormulaBuilder.Documentation/Snippets/" + name + ".cs.txt")).Replace("\r\n", "\n", StringComparison.Ordinal));
         return snippets;

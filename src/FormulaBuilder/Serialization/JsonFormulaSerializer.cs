@@ -15,6 +15,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
@@ -22,9 +23,21 @@ using System.Text.Json;
 namespace FormulaBuilder.Serialization;
 
 /// <summary>Uses token APIs only: never JsonSerializer, reflection or runtime code generation.</summary>
-public sealed class JsonFormulaSerializer : IFormulaSerializer
+public sealed class JsonFormulaSerializer : IFormulaCollectionSerializer
 {
     public string Format => "json";
+    public string SerializeFormulas(IReadOnlyList<FormulaOperationDefinition> formulas, FormulaLimits? limits = null)
+    {
+        limits ??= FormulaLimits.Default;
+        return FormulaDocument.CheckOutput(JsonTokens.Write(FormulaDocument.WriteFormulas(formulas, limits)), limits);
+    }
+    public FormulaOperationDefinition[] DeserializeFormulas(string document, FormulaLimits? limits = null)
+    {
+        limits ??= FormulaLimits.Default;
+        FormulaDocument.CheckInput(document, limits);
+        return FormulaDocument.ReadFormulas(JsonTokens.Read(document, limits), limits);
+    }
+
     public string Serialize(Formula formula, FormulaLimits? limits = null)
     {
         limits ??= FormulaLimits.Default;

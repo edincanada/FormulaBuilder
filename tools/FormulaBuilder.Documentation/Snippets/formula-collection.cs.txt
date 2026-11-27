@@ -1,0 +1,48 @@
+/*
+ * Copyright 2026 Ed Arvelaez
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using FormulaBuilder;
+using FormulaBuilder.Serialization;
+
+ParameterExpression P(string name) => new(name, FormulaType.Double);
+ConstantExpression C(double value) => new(FormulaValue.From(value));
+OperationExpression A(string name, params Expression[] args) => new("arithmetic", name, args);
+OperationExpression Call(string ns, string name, params Expression[] args) => new(ns, name, args);
+FormulaOperationDefinition Def(string name, Expression body, params ParameterExpression[] parameters)
+    => new("math", name, new Formula(body), parameters);
+
+var a = P("a"); var b = P("b"); var c = P("c");
+var discriminant = Def("discriminant", A("subtract", A("multiply", b, b), A("multiply", C(4), a, c)), a, b, c);
+var quadratic = new FormulaOperationDefinition("roots", "positive", new Formula(
+    A("divide", A("add", A("negate", b), A("sqrt", Call("math", "discriminant", a, b, c))), A("multiply", C(2), a))),
+    new[] { a, b, c });
+var formulas = new[] { quadratic, discriminant };
+
+foreach (string format in new[] { "json", "xml", "yaml" })
+{
+    var serializer = FormulaSerializerRegistry.CreateDefault().ResolveCollection(format);
+    string document = serializer.SerializeFormulas(formulas);
+    var operations = OperationRegistry.CreateDefault();
+    operations.RegisterFormulas(serializer.DeserializeFormulas(document));
+    var context = operations.Compile("roots", "positive").CreateContext();
+    context.SetParameter("a", FormulaValue.From(1d));
+    context.SetParameter("b", FormulaValue.From(-3d));
+    context.SetParameter("c", FormulaValue.From(2d));
+    double result = context.Evaluate().AsDouble();
+    if (result != 2d) throw new Exception("Expected the positive root to equal 2.");
+    Console.WriteLine(result); // 2
+}
