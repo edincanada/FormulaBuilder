@@ -127,7 +127,8 @@ jobs:
           dotnet-version: '8.0.x'
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          # Microsoft publishes JDK 25 for all six OS/architecture combinations, including Windows ARM64.
+          distribution: microsoft
           java-version: '25'
           architecture: ${{ matrix.architecture }}
           problem-matcher: true
