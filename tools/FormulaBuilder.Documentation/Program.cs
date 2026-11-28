@@ -304,7 +304,7 @@ internal static class Program
             var entry = archive.CreateEntry(pair.Key, CompressionLevel.Optimal);
             entry.LastWriteTime = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
             using var writer = new StreamWriter(entry.Open(), Utf8);
-            writer.Write(pair.Value);
+            writer.Write(CodeExamples.Normalize(pair.Value));
         }
     }
     private static void CheckArchive(string path, Dictionary<string, string> files)
@@ -316,7 +316,8 @@ internal static class Program
         {
             var entry = archive.GetEntry(pair.Key) ?? throw new InvalidOperationException("Archive is missing " + pair.Key);
             using var reader = new StreamReader(entry.Open(), Utf8);
-            if (reader.ReadToEnd() != pair.Value) throw new InvalidOperationException("Archive example is stale: " + pair.Key);
+            if (CodeExamples.Normalize(reader.ReadToEnd()) != CodeExamples.Normalize(pair.Value))
+                throw new InvalidOperationException("Archive example is stale: " + pair.Key);
         }
     }
 
