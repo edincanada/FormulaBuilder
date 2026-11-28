@@ -84,24 +84,6 @@ jobs:
           if ($IsWindows) { & ./artifacts/aot/FormulaBuilder.AotSmoke.exe }
           else { & ./artifacts/aot/FormulaBuilder.AotSmoke }
           if ($LASTEXITCODE -ne 0) { throw 'Native smoke test failed.' }
-      - uses: actions/setup-java@v6
-        if: matrix.mode == 'native-aot'
-        with:
-          distribution: temurin
-          java-version: '25'
-          problem-matcher: true
-      - name: Publish native library for Java
-        if: matrix.mode == 'native-aot'
-        run: dotnet publish samples/FormulaBuilder.Native -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o artifacts/native
-      - name: Compile and run Java interop example
-        if: matrix.mode == 'native-aot'
-        shell: pwsh
-        run: |
-          javac --release 22 -d artifacts/java samples/java/FormulaExample.java
-          if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed.' }
-          $library = if ($IsWindows) { 'FormulaBuilder.Native.dll' } else { 'FormulaBuilder.Native.so' }
-          java --enable-native-access=ALL-UNNAMED -cp artifacts/java FormulaExample "$PWD/artifacts/native/$library"
-          if ($LASTEXITCODE -ne 0) { throw 'Java interop test failed.' }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -113,3 +95,56 @@ jobs:
             artifacts/coverage/native-*/**/tests.xml
             artifacts/coverage/native-*/**/Summary.md
             artifacts/coverage/native-*/**/report/**
+  native-interop:
+    name: Java and Python Native AOT (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            architecture: x64
+          - os: windows-11-arm
+            rid: win-arm64
+            architecture: arm64
+          - os: ubuntu-22.04
+            rid: linux-x64
+            architecture: x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+            architecture: arm64
+          - os: macos-15-intel
+            rid: osx-x64
+            architecture: x64
+          - os: macos-15
+            rid: osx-arm64
+            architecture: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          architecture: ${{ matrix.architecture }}
+          problem-matcher: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          architecture: ${{ matrix.architecture }}
+      - name: Install Linux Native AOT prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang zlib1g-dev
+      - name: Run parallel Java and Python smoke tests and validate stdout
+        shell: pwsh
+        run: ./scripts/Test-NativeInterop.ps1 -RuntimeIdentifier ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-interop-${{ matrix.rid }}
+          path: artifacts/native-interop/**/*.jsonl

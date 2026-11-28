@@ -1,0 +1,156 @@
+[
+  {
+    "namespace": "algebra",
+    "name": "quadratic",
+    "parameters": [
+      {
+        "name": "a",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "b",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "c",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "x",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      }
+    ],
+    "body": {
+      "namespace": "arithmetic",
+      "operation": "add",
+      "operands": [
+        {
+          "namespace": "arithmetic",
+          "operation": "multiply",
+          "operands": [
+            {
+              "name": "a",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            },
+            {
+              "name": "x",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            },
+            {
+              "name": "x",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            }
+          ]
+        },
+        {
+          "namespace": "arithmetic",
+          "operation": "multiply",
+          "operands": [
+            {
+              "name": "b",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            },
+            {
+              "name": "x",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            }
+          ]
+        },
+        {
+          "name": "c",
+          "type": "double",
+          "accepts_upcasting": true,
+          "accepts_downcasting": false
+        }
+      ]
+    }
+  },
+  {
+    "namespace": "algebra",
+    "name": "discriminant",
+    "parameters": [
+      {
+        "name": "a",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "b",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "c",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      }
+    ],
+    "body": {
+      "namespace": "arithmetic",
+      "operation": "subtract",
+      "operands": [
+        {
+          "namespace": "arithmetic",
+          "operation": "multiply",
+          "operands": [
+            {
+              "name": "b",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            },
+            {
+              "name": "b",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            }
+          ]
+        },
+        {
+          "namespace": "arithmetic",
+          "operation": "multiply",
+          "operands": [
+            {
+              "type": "double",
+              "value": 4
+            },
+            {
+              "name": "a",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            },
+            {
+              "name": "c",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

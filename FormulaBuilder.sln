@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FormulaBuilder.Native", "sa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FormulaBuilder.AotTests", "tests\FormulaBuilder.AotTests\FormulaBuilder.AotTests.csproj", "{E92568EC-C954-4D21-862D-CB8638D65053}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FormulaBuilder.SmokeFixtures", "samples\FormulaBuilder.SmokeFixtures\FormulaBuilder.SmokeFixtures.csproj", "{C15BB36B-692A-4337-BED2-1AE5A4A5586D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -105,6 +107,18 @@ Global
 		{E92568EC-C954-4D21-862D-CB8638D65053}.Release|x64.Build.0 = Release|Any CPU
 		{E92568EC-C954-4D21-862D-CB8638D65053}.Release|x86.ActiveCfg = Release|Any CPU
 		{E92568EC-C954-4D21-862D-CB8638D65053}.Release|x86.Build.0 = Release|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Debug|x64.Build.0 = Debug|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Debug|x86.Build.0 = Debug|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Release|x64.ActiveCfg = Release|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Release|x64.Build.0 = Release|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Release|x86.ActiveCfg = Release|Any CPU
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -116,5 +130,6 @@ Global
 		{84B87DEC-A680-4293-96AA-EE883E1C883F} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{90EA036C-0A95-4477-B7CA-B9852551CF55} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
 		{E92568EC-C954-4D21-862D-CB8638D65053} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{C15BB36B-692A-4337-BED2-1AE5A4A5586D} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
 	EndGlobalSection
 EndGlobal

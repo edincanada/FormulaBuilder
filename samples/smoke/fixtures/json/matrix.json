@@ -1,0 +1,410 @@
+[
+  {
+    "namespace": "linear",
+    "name": "det4",
+    "parameters": [
+      {
+        "name": "m11",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m12",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m13",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m14",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m21",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m22",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m23",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m24",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m31",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m32",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m33",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m34",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m41",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m42",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m43",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "m44",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      }
+    ],
+    "body": {
+      "namespace": "arithmetic",
+      "operation": "subtract",
+      "operands": [
+        {
+          "namespace": "arithmetic",
+          "operation": "add",
+          "operands": [
+            {
+              "namespace": "arithmetic",
+              "operation": "subtract",
+              "operands": [
+                {
+                  "namespace": "arithmetic",
+                  "operation": "multiply",
+                  "operands": [
+                    {
+                      "name": "m11",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "namespace": "linear",
+                      "operation": "det3",
+                      "operands": [
+                        {
+                          "name": "m22",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m23",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m24",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m32",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m33",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m34",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m42",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m43",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m44",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "namespace": "arithmetic",
+                  "operation": "multiply",
+                  "operands": [
+                    {
+                      "name": "m12",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "namespace": "linear",
+                      "operation": "det3",
+                      "operands": [
+                        {
+                          "name": "m21",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m23",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m24",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m31",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m33",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m34",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m41",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m43",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "m44",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "namespace": "arithmetic",
+              "operation": "multiply",
+              "operands": [
+                {
+                  "name": "m13",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "namespace": "linear",
+                  "operation": "det3",
+                  "operands": [
+                    {
+                      "name": "m21",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "m22",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "m24",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "m31",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "m32",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "m34",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "m41",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "m42",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "m44",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "namespace": "arithmetic",
+          "operation": "multiply",
+          "operands": [
+            {
+              "name": "m14",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            },
+            {
+              "namespace": "linear",
+              "operation": "det3",
+              "operands": [
+                {
+                  "name": "m21",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "m22",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "m23",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "m31",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "m32",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "m33",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "m41",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "m42",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "m43",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -22,11 +22,19 @@ using FormulaBuilder.Serialization;
 
 namespace FormulaBuilder.Native;
 
-/// <summary>A small C ABI demonstration: JSON input and Double parameters/results.</summary>
+/// <summary>C ABI sample: serialized formulas, shared registries, and Double parameters/results.</summary>
 public static unsafe class Exports
 {
     private static readonly object Gate = new();
-    private static readonly Dictionary<long, EvaluationContext> Contexts = new();
+    private sealed class ContextEntry
+    {
+        internal readonly object Gate = new();
+        internal readonly EvaluationContext Context;
+        internal bool Released;
+        internal ContextEntry(EvaluationContext context) => Context = context;
+    }
+    private static readonly Dictionary<long, ContextEntry> Contexts = new();
+    private static readonly Dictionary<long, OperationRegistry> Registries = new();
     private static readonly UTF8Encoding Utf8 = new(false, true);
     private static long _nextHandle;
     [ThreadStatic] private static string? _lastError;
@@ -40,13 +48,71 @@ public static unsafe class Exports
             *handle = 0;
             string document = ReadUtf8(json, length);
             var context = new JsonFormulaSerializer().Deserialize(document).Compile().CreateContext();
+            *handle = AddContext(context);
+            _lastError = null;
+            return 0;
+        }
+        catch (Exception error) { _lastError = error.Message; return 1; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_registry_create")]
+    public static int CreateRegistry(long* handle)
+    {
+        try
+        {
+            if (handle == null) throw new ArgumentException("Null output handle.");
+            *handle = 0;
+            var registry = OperationRegistry.CreateDefault(threadSafe: true);
             lock (Gate)
             {
                 long token = checked(_nextHandle + 1);
-                Contexts.Add(token, context);
+                Registries.Add(token, registry);
                 _nextHandle = token;
                 *handle = token;
             }
+            _lastError = null;
+            return 0;
+        }
+        catch (Exception error) { _lastError = error.Message; return 1; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_register_formulas")]
+    public static int RegisterFormulas(long handle, byte* format, int formatLength, byte* document, int documentLength)
+    {
+        try
+        {
+            var registry = GetRegistry(handle);
+            // Each call owns its parser. Only publication into the shared registry is locked.
+            var serializer = FormulaSerializerRegistry.CreateDefault().ResolveCollection(ReadUtf8(format, formatLength));
+            registry.RegisterFormulas(serializer.DeserializeFormulas(ReadUtf8(document, documentLength)));
+            _lastError = null;
+            return 0;
+        }
+        catch (Exception error) { _lastError = error.Message; return 1; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_compile")]
+    public static int Compile(long registry, byte* ns, int nsLength, byte* name, int nameLength, long* handle)
+    {
+        try
+        {
+            if (handle == null) throw new ArgumentException("Null output handle.");
+            *handle = 0;
+            var compiled = GetRegistry(registry).Compile(ReadUtf8(ns, nsLength), ReadUtf8(name, nameLength));
+            *handle = AddContext(compiled.CreateContext());
+            _lastError = null;
+            return 0;
+        }
+        catch (Exception error) { _lastError = error.Message; return 1; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_registry_release")]
+    public static int ReleaseRegistry(long handle)
+    {
+        try
+        {
+            lock (Gate)
+                if (!Registries.Remove(handle)) throw new ArgumentException("Invalid or released registry handle.");
             _lastError = null;
             return 0;
         }
@@ -59,7 +125,12 @@ public static unsafe class Exports
         try
         {
             string parameter = ReadUtf8(name, nameLength);
-            lock (Gate) GetContext(handle).SetParameter(parameter, FormulaValue.From(value));
+            var entry = GetContext(handle);
+            lock (entry.Gate)
+            {
+                EnsureActive(entry);
+                entry.Context.SetParameter(parameter, FormulaValue.From(value));
+            }
             _lastError = null;
             return 0;
         }
@@ -73,7 +144,12 @@ public static unsafe class Exports
         {
             if (result == null) throw new ArgumentException("Null result buffer.");
             *result = 0;
-            lock (Gate) *result = GetContext(handle).Evaluate().AsDouble();
+            var entry = GetContext(handle);
+            lock (entry.Gate)
+            {
+                EnsureActive(entry);
+                *result = entry.Context.Evaluate().AsDouble();
+            }
             _lastError = null;
             return 0;
         }
@@ -85,8 +161,10 @@ public static unsafe class Exports
     {
         try
         {
+            ContextEntry entry;
             lock (Gate)
-                if (!Contexts.Remove(handle)) throw new ArgumentException("Invalid or released formula handle.");
+                if (!Contexts.Remove(handle, out entry!)) throw new ArgumentException("Invalid or released formula handle.");
+            lock (entry.Gate) entry.Released = true;
             _lastError = null;
             return 0;
         }
@@ -122,6 +200,29 @@ public static unsafe class Exports
             throw new ArgumentException("Invalid UTF-8 buffer or length (maximum 1 MiB).");
         return Utf8.GetString(new ReadOnlySpan<byte>(text, length));
     }
-    private static EvaluationContext GetContext(long handle) => Contexts.TryGetValue(handle, out var context)
-        ? context : throw new ArgumentException("Invalid or released formula handle.");
+    private static long AddContext(EvaluationContext context)
+    {
+        var entry = new ContextEntry(context);
+        lock (Gate)
+        {
+            long token = checked(_nextHandle + 1);
+            Contexts.Add(token, entry);
+            _nextHandle = token;
+            return token;
+        }
+    }
+    private static ContextEntry GetContext(long handle)
+    {
+        lock (Gate) return Contexts.TryGetValue(handle, out var context)
+            ? context : throw new ArgumentException("Invalid or released formula handle.");
+    }
+    private static OperationRegistry GetRegistry(long handle)
+    {
+        lock (Gate) return Registries.TryGetValue(handle, out var registry)
+            ? registry : throw new ArgumentException("Invalid or released registry handle.");
+    }
+    private static void EnsureActive(ContextEntry entry)
+    {
+        if (entry.Released) throw new ArgumentException("Invalid or released formula handle.");
+    }
 }

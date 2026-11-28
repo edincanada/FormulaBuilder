@@ -1,0 +1,171 @@
+# Copyright 2026 Ed Arvelaez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+-
+  namespace: "finance"
+  name: "compound"
+  parameters:
+    -
+      name: "principal"
+      type: "double"
+      accepts_upcasting: true
+      accepts_downcasting: false
+    -
+      name: "rate"
+      type: "double"
+      accepts_upcasting: true
+      accepts_downcasting: false
+    -
+      name: "n"
+      type: "double"
+      accepts_upcasting: true
+      accepts_downcasting: false
+    -
+      name: "years"
+      type: "double"
+      accepts_upcasting: true
+      accepts_downcasting: false
+  body:
+    namespace: "arithmetic"
+    operation: "multiply"
+    operands:
+      -
+        name: "principal"
+        type: "double"
+        accepts_upcasting: true
+        accepts_downcasting: false
+      -
+        namespace: "arithmetic"
+        operation: "power"
+        operands:
+          -
+            namespace: "arithmetic"
+            operation: "add"
+            operands:
+              -
+                type: "double"
+                value: 1
+              -
+                namespace: "arithmetic"
+                operation: "divide"
+                operands:
+                  -
+                    name: "rate"
+                    type: "double"
+                    accepts_upcasting: true
+                    accepts_downcasting: false
+                  -
+                    name: "n"
+                    type: "double"
+                    accepts_upcasting: true
+                    accepts_downcasting: false
+          -
+            namespace: "arithmetic"
+            operation: "multiply"
+            operands:
+              -
+                name: "n"
+                type: "double"
+                accepts_upcasting: true
+                accepts_downcasting: false
+              -
+                name: "years"
+                type: "double"
+                accepts_upcasting: true
+                accepts_downcasting: false
+-
+  namespace: "geometry"
+  name: "cosine_side"
+  parameters:
+    -
+      name: "a"
+      type: "double"
+      accepts_upcasting: true
+      accepts_downcasting: false
+    -
+      name: "b"
+      type: "double"
+      accepts_upcasting: true
+      accepts_downcasting: false
+    -
+      name: "theta"
+      type: "double"
+      accepts_upcasting: true
+      accepts_downcasting: false
+  body:
+    namespace: "arithmetic"
+    operation: "sqrt"
+    operands:
+      -
+        namespace: "arithmetic"
+        operation: "subtract"
+        operands:
+          -
+            namespace: "arithmetic"
+            operation: "add"
+            operands:
+              -
+                namespace: "arithmetic"
+                operation: "multiply"
+                operands:
+                  -
+                    name: "a"
+                    type: "double"
+                    accepts_upcasting: true
+                    accepts_downcasting: false
+                  -
+                    name: "a"
+                    type: "double"
+                    accepts_upcasting: true
+                    accepts_downcasting: false
+              -
+                namespace: "arithmetic"
+                operation: "multiply"
+                operands:
+                  -
+                    name: "b"
+                    type: "double"
+                    accepts_upcasting: true
+                    accepts_downcasting: false
+                  -
+                    name: "b"
+                    type: "double"
+                    accepts_upcasting: true
+                    accepts_downcasting: false
+          -
+            namespace: "arithmetic"
+            operation: "multiply"
+            operands:
+              -
+                type: "double"
+                value: 2
+              -
+                name: "a"
+                type: "double"
+                accepts_upcasting: true
+                accepts_downcasting: false
+              -
+                name: "b"
+                type: "double"
+                accepts_upcasting: true
+                accepts_downcasting: false
+              -
+                namespace: "trigonometry"
+                operation: "cos"
+                operands:
+                  -
+                    name: "theta"
+                    type: "double"
+                    accepts_upcasting: true
+                    accepts_downcasting: false

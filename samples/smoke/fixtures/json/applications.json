@@ -1,0 +1,208 @@
+[
+  {
+    "namespace": "finance",
+    "name": "compound",
+    "parameters": [
+      {
+        "name": "principal",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "rate",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "n",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "years",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      }
+    ],
+    "body": {
+      "namespace": "arithmetic",
+      "operation": "multiply",
+      "operands": [
+        {
+          "name": "principal",
+          "type": "double",
+          "accepts_upcasting": true,
+          "accepts_downcasting": false
+        },
+        {
+          "namespace": "arithmetic",
+          "operation": "power",
+          "operands": [
+            {
+              "namespace": "arithmetic",
+              "operation": "add",
+              "operands": [
+                {
+                  "type": "double",
+                  "value": 1
+                },
+                {
+                  "namespace": "arithmetic",
+                  "operation": "divide",
+                  "operands": [
+                    {
+                      "name": "rate",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "n",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "namespace": "arithmetic",
+              "operation": "multiply",
+              "operands": [
+                {
+                  "name": "n",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "years",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "namespace": "geometry",
+    "name": "cosine_side",
+    "parameters": [
+      {
+        "name": "a",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "b",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "theta",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      }
+    ],
+    "body": {
+      "namespace": "arithmetic",
+      "operation": "sqrt",
+      "operands": [
+        {
+          "namespace": "arithmetic",
+          "operation": "subtract",
+          "operands": [
+            {
+              "namespace": "arithmetic",
+              "operation": "add",
+              "operands": [
+                {
+                  "namespace": "arithmetic",
+                  "operation": "multiply",
+                  "operands": [
+                    {
+                      "name": "a",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "a",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    }
+                  ]
+                },
+                {
+                  "namespace": "arithmetic",
+                  "operation": "multiply",
+                  "operands": [
+                    {
+                      "name": "b",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    },
+                    {
+                      "name": "b",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "namespace": "arithmetic",
+              "operation": "multiply",
+              "operands": [
+                {
+                  "type": "double",
+                  "value": 2
+                },
+                {
+                  "name": "a",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "name": "b",
+                  "type": "double",
+                  "accepts_upcasting": true,
+                  "accepts_downcasting": false
+                },
+                {
+                  "namespace": "trigonometry",
+                  "operation": "cos",
+                  "operands": [
+                    {
+                      "name": "theta",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

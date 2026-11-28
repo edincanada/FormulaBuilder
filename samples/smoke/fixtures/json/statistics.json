@@ -1,0 +1,141 @@
+[
+  {
+    "namespace": "statistics",
+    "name": "gaussian",
+    "parameters": [
+      {
+        "name": "x",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "mu",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      },
+      {
+        "name": "sigma",
+        "type": "double",
+        "accepts_upcasting": true,
+        "accepts_downcasting": false
+      }
+    ],
+    "body": {
+      "namespace": "arithmetic",
+      "operation": "divide",
+      "operands": [
+        {
+          "namespace": "arithmetic",
+          "operation": "exp",
+          "operands": [
+            {
+              "namespace": "arithmetic",
+              "operation": "multiply",
+              "operands": [
+                {
+                  "type": "double",
+                  "value": -0.5
+                },
+                {
+                  "namespace": "arithmetic",
+                  "operation": "divide",
+                  "operands": [
+                    {
+                      "namespace": "arithmetic",
+                      "operation": "subtract",
+                      "operands": [
+                        {
+                          "name": "x",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "mu",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        }
+                      ]
+                    },
+                    {
+                      "name": "sigma",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    }
+                  ]
+                },
+                {
+                  "namespace": "arithmetic",
+                  "operation": "divide",
+                  "operands": [
+                    {
+                      "namespace": "arithmetic",
+                      "operation": "subtract",
+                      "operands": [
+                        {
+                          "name": "x",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        },
+                        {
+                          "name": "mu",
+                          "type": "double",
+                          "accepts_upcasting": true,
+                          "accepts_downcasting": false
+                        }
+                      ]
+                    },
+                    {
+                      "name": "sigma",
+                      "type": "double",
+                      "accepts_upcasting": true,
+                      "accepts_downcasting": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "namespace": "arithmetic",
+          "operation": "multiply",
+          "operands": [
+            {
+              "name": "sigma",
+              "type": "double",
+              "accepts_upcasting": true,
+              "accepts_downcasting": false
+            },
+            {
+              "namespace": "arithmetic",
+              "operation": "sqrt",
+              "operands": [
+                {
+                  "namespace": "arithmetic",
+                  "operation": "multiply",
+                  "operands": [
+                    {
+                      "type": "double",
+                      "value": 2
+                    },
+                    {
+                      "namespace": "constant",
+                      "operation": "pi",
+                      "operands": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

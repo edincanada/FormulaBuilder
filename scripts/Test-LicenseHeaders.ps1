@@ -67,6 +67,7 @@ try {
     $bodies = @{
         'tracked.cs' = "// Keep this explanation.`r`nclass Example { }`r`n"
         'space and ünicode.java' = "class Example { }`n"
+        'runner.py' = "print('héllo')`n"
         'native.h' = "#pragma once`n"
         'site.js' = "'use strict';`n"
         'site.css' = "body { color: red; }`r`n"

@@ -1,0 +1,17 @@
+id	namespace	formula	iterations	feedback	parameters
+quadratic_positive	algebra	quadratic	1	-	a=2;b=-3;c=5;x=4
+quadratic_negative	algebra	quadratic	1	-	a=-1;b=2;c=-7;x=-3
+root_positive	roots	positive	1	-	a=1;b=-3;c=2
+root_negative	roots	negative	1	-	a=1;b=-3;c=2
+det_dense	linear	det4	1	-	m11=3;m12=2;m13=0;m14=1;m21=4;m22=0;m23=1;m24=2;m31=3;m32=0;m33=2;m34=1;m41=9;m42=2;m43=3;m44=1
+det_singular	linear	det4	1	-	m11=1;m12=2;m13=3;m14=4;m21=1;m22=2;m23=3;m24=4;m31=0;m32=1;m33=0;m34=2;m41=2;m42=0;m43=1;m44=3
+det_identity	linear	det4	1	-	m11=1;m12=0;m13=0;m14=0;m21=0;m22=1;m23=0;m24=0;m31=0;m32=0;m33=1;m34=0;m41=0;m42=0;m43=0;m44=1
+det_swap	linear	det4	1	-	m11=4;m12=0;m13=1;m14=2;m21=3;m22=2;m23=0;m24=1;m31=3;m32=0;m33=2;m34=1;m41=9;m42=2;m43=3;m44=1
+newton_two	approximation	newton_sqrt	8	x	s=2;x=1
+newton_nine	approximation	newton_sqrt	8	x	s=9;x=1
+taylor_positive	approximation	sin_taylor	1	-	x=0.5
+taylor_negative	approximation	sin_taylor	1	-	x=-0.5
+gaussian_center	statistics	gaussian	1	-	x=0;mu=0;sigma=1
+gaussian_offset	statistics	gaussian	1	-	x=3;mu=1;sigma=2
+compound	finance	compound	1	-	principal=1000;rate=0.05;n=12;years=10
+cosine_side	geometry	cosine_side	1	-	a=3;b=4;theta=1.5707963267948966

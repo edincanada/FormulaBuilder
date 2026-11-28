@@ -30,7 +30,7 @@ function Get-CommentStyle([string]$Path) {
         { $_ -in '.cs', '.java', '.h', '.js', '.css' } { return 'CStyle' }
         { $_ -in '.ps1', '.psm1', '.psd1' } { return 'PowerShell' }
         { $_ -in '.xml', '.html', '.csproj', '.props', '.targets', '.runsettings', '.md' } { return 'Markup' }
-        { $_ -in '.yaml', '.yml' } { return 'Hash' }
+        { $_ -in '.yaml', '.yml', '.py' } { return 'Hash' }
         default { return $null } # JSON has no comments; archives and solution metadata are not source.
     }
 }
