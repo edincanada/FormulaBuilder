@@ -15,6 +15,7 @@
  */
 
 #import <UIKit/UIKit.h>
+#include <cstdio>
 #define main formula_consumer_main
 #include "../cpp/main.cpp"
 #undef main
@@ -25,14 +26,21 @@
 @implementation ConsumerDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     (void)application; (void)options;
+    NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *resultPath = [documents stringByAppendingPathComponent:@"result.txt"];
+    [@"started" writeToFile:resultPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    NSString *logPath = [documents stringByAppendingPathComponent:@"consumer.log"];
+    freopen(logPath.UTF8String, "w", stdout);
+    freopen(logPath.UTF8String, "a", stderr);
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    setvbuf(stderr, nullptr, _IONBF, 0);
     NSString *library = [[[NSBundle mainBundle] privateFrameworksPath]
         stringByAppendingPathComponent:@"FormulaBuilder.framework/FormulaBuilder"];
     NSString *fixture = [[NSBundle mainBundle] pathForResource:@"identity" ofType:@"json"];
     char *args[] = {const_cast<char *>("consumer"), const_cast<char *>(library.UTF8String), const_cast<char *>(fixture.UTF8String)};
     int result = formula_consumer_main(3, args);
-    NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
     NSString *status = result == 0 ? @"passed" : @"failed";
-    [status writeToFile:[documents stringByAppendingPathComponent:@"result.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    [status writeToFile:resultPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     self.window.rootViewController = [UIViewController new];
     [self.window makeKeyAndVisible];

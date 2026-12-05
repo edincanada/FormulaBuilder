@@ -110,5 +110,34 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(["arm64", "arm64", "x86_64"], checked)
 
 
+class ConsumerResultTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.container = Path(self.temp.name)
+        (self.container / "Documents").mkdir()
+
+    def test_explicit_failure_preserves_native_error(self):
+        (self.container / "Documents/result.txt").write_text("failed")
+        (self.container / "Documents/consumer.log").write_text("Cannot load FormulaBuilder native library")
+        with self.assertRaisesRegex(RuntimeError, "Cannot load FormulaBuilder"):
+            builder.await_consumer_result(self.container, timeout=0)
+
+    def test_crash_after_start_is_distinct_from_app_not_starting(self):
+        for status in ("not started", "started"):
+            with self.subTest(status=status):
+                if status == "started":
+                    (self.container / "Documents/result.txt").write_text(status)
+                with self.assertRaisesRegex(RuntimeError, "status: " + status):
+                    builder.await_consumer_result(self.container, timeout=0)
+
+    def test_started_marker_is_not_treated_as_terminal(self):
+        result = self.container / "Documents/result.txt"
+        result.write_text("started")
+        with patch.object(builder.time, "sleep", side_effect=lambda _: result.write_text("passed")), \
+                patch("builtins.print"):
+            builder.await_consumer_result(self.container)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -32,6 +32,8 @@ Invoke-Tool cmake @cmakeArgs '-S' "$sdk/tests/distribution/cpp" '-B' "$work/cpp"
 Invoke-Tool cmake '--build' "$work/cpp" '--config' 'Release'
 $cpp = if ($IsWindows) { "$work/cpp/Release/consumer.exe" } else { "$work/cpp/consumer" }
 Invoke-Tool $cpp $library $fixture
+$embeddedCpp = if ($IsWindows) { "$work/cpp/Release/embedded_consumer.exe" } else { "$work/cpp/embedded_consumer" }
+Invoke-Tool $embeddedCpp $library $fixture
 # Cargo package validates the binding as a distributable crate, not only as loose source.
 Invoke-Tool cargo 'package' '--manifest-path' "$sdk/bindings/rust/Cargo.toml" '--allow-dirty' '--no-verify' '--target-dir' "$work/crate"
 $crateSource = "$work/crate-source"

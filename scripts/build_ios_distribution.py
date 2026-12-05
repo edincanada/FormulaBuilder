@@ -67,6 +67,23 @@ def framework(binary, destination, version, simulator):
     run("codesign", "--force", "--sign", "-", destination)
 
 
+def await_consumer_result(container, timeout=60):
+    result = container / "Documents/result.txt"
+    deadline = time.monotonic() + timeout
+    status = "not started"
+    while True:
+        if result.exists():
+            status = result.read_text().strip()
+        if status in ("passed", "failed") or time.monotonic() >= deadline:
+            break
+        time.sleep(0.5)
+    log = container / "Documents/consumer.log"
+    details = log.read_text(errors="replace") if log.exists() else "No consumer output was captured."
+    if status != "passed":
+        raise RuntimeError(f"iOS simulator consumer status: {status}\n{details}")
+    print(details, flush=True)
+
+
 def test_sdk(sdk, work):
     xc = sdk / "FormulaBuilder.xcframework"
     with (xc / "Info.plist").open("rb") as stream:
@@ -80,7 +97,7 @@ def test_sdk(sdk, work):
     arch = "arm64" if platform.machine() == "arm64" else "x86_64"
     sysroot = output("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path")
     # Compile from the unpacked SDK; no library or headers from the working tree.
-    run("xcrun", "--sdk", "iphonesimulator", "clang++", "-std=c++17", "-O2", "-fobjc-arc",
+    run("xcrun", "--sdk", "iphonesimulator", "clang++", "-std=c++17", "-O2", "-Werror=return-type", "-fobjc-arc",
         "-target", f"{arch}-apple-ios15.0-simulator", "-isysroot", sysroot,
         "-I", sdk / "bindings", sdk / "tests/distribution/ios/Consumer.mm",
         "-framework", "UIKit", "-framework", "Foundation", "-o", app / "Consumer")
@@ -102,12 +119,7 @@ def test_sdk(sdk, work):
         run("xcrun", "simctl", "install", udid, app)
         run("xcrun", "simctl", "launch", udid, "io.formulabuilder.consumer")
         container = Path(output("xcrun", "simctl", "get_app_container", udid, "io.formulabuilder.consumer", "data"))
-        result = container / "Documents/result.txt"
-        deadline = time.monotonic() + 60
-        while not result.exists() and time.monotonic() < deadline:
-            time.sleep(0.5)
-        if not result.exists() or result.read_text() != "passed":
-            raise RuntimeError("iOS simulator consumer failed or timed out")
+        await_consumer_result(container)
         print("iOS simulator: all six scalars, errors and registry lifetimes passed", flush=True)
     finally:
         run("xcrun", "simctl", "uninstall", udid, "io.formulabuilder.consumer")

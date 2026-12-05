@@ -39,5 +39,6 @@ int main(int argc, char** argv) {
         auto f = r.compile("test", "identity"); r.close();
         f.set("x", number(42)); if (f.evaluate().low != number(42).low) throw std::runtime_error("Registry lifetime failed");
         std::cout << "C++ packaged consumer passed\n";
+        return 0;
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }
