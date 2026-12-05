@@ -30,7 +30,7 @@ The [parallel Java and Python smoke suite](samples/smoke/README.md) loads 21 JSO
 
 ## Binaries and language bindings
 
-See [distribution and binding instructions](DISTRIBUTION.md) for managed DLLs, Native AOT shared libraries, C++, Rust, Java and C# bindings, local package checks and tagged GitHub Releases.
+See [distribution and binding instructions](DISTRIBUTION.md) for managed DLLs, Native AOT shared libraries, C++, Rust, Java and C# bindings, local package checks and tagged GitHub Releases. iOS device and simulator binaries are packaged separately as an XCFramework; see the iOS section of that guide.
 
 ## Load and evaluate
 

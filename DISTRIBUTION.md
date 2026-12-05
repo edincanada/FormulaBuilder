@@ -16,7 +16,7 @@ limitations under the License.
 
 # Binaries and bindings
 
-A tagged GitHub Release contains a managed NuGet package and DLL archive, a native-interoperability NuGet package, six platform SDK archives, a binding-source archive, Java binary/source JARs, a Rust crate, and SHA256SUMS. All assets share the tag version and source commit. Package registries are not published automatically.
+A tagged GitHub Release contains a managed NuGet package and DLL archive, a native-interoperability NuGet package, six desktop SDK archives and an iOS XCFramework SDK, a binding-source archive, Java binary/source JARs, a Rust crate, and SHA256SUMS. All assets share the tag version and source commit. Package registries are not published automatically.
 
 ## Supported packages
 
@@ -24,7 +24,7 @@ A tagged GitHub Release contains a managed NuGet package and DLL archive, a nati
 - `FormulaBuilder.NativeInterop`: a .NET 8 C# wrapper plus native libraries under `runtimes/{rid}/native`. Publish your application with an explicit RID. Construct `FormulaBuilder.NativeInterop.NativeLibrary` with the absolute deployed native-library path. The wrapper has no dependency on the managed FormulaBuilder package.
 - Platform SDK: `lib/FormulaBuilder.Native.dll`, `.so`, or `.dylib`, a reusable Java JAR, `bindings/`, executable consumer examples under `tests/distribution/`, formula documents, this guide, LICENSE and `manifest.json`.
 
-Desktop RIDs are `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`. CI builds and runs each SDK on its matching host. Linux artifacts use glibc, not musl/Alpine; x64 is built on Ubuntu 22.04 and ARM64 on Ubuntu 24.04. The manifest records the supported baseline. macOS packages target macOS 15+. Native AOT bundles its runtime but still requires the documented OS libraries. Mobile and static libraries are outside these packages.
+Desktop RIDs are `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`. CI builds and runs each SDK on its matching host. Linux artifacts use glibc, not musl/Alpine; x64 is built on Ubuntu 22.04 and ARM64 on Ubuntu 24.04. The manifest records the supported baseline. macOS packages target macOS 15+. Native AOT bundles its runtime but still requires the documented OS libraries. iOS is distributed separately as an XCFramework SDK; other mobile platforms and static libraries are outside these packages.
 
 ## Use the bindings
 
@@ -65,6 +65,22 @@ Build-Distribution publishes once, runs the established Java/Python ABI smoke su
 
 ## GitHub workflow
 
-`validate.yml` reuses `validation.yml` for the existing checks and `distribution.yml` for the six SDK builds and consumer checks. Successful SDK archives are available as Actions artifacts for development builds. A PR does not publish releases.
+`validate.yml` reuses `validation.yml` for the existing checks and `distribution.yml` for the desktop and iOS SDK builds and consumer checks. Successful SDK archives are available as Actions artifacts for development builds. A PR does not publish releases.
 
-Push an existing annotated or lightweight tag `vMAJOR.MINOR.PATCH` (or a prerelease such as `v1.2.3-rc.1`) to run `release.yml`. It validates and builds that tagged commit, gathers all six tested SDKs, assembles and checks packages, then creates a GitHub Release with those exact files. Prerelease versions create prereleases. Only the final publication job has `contents: write`. A manual run creates a draft release and requires an existing matching tag. No binaries are rebuilt after package verification. NuGet.org, Maven Central, crates.io and vcpkg/Conan publication can be added later without changing the ABI or archive format.
+Push an existing annotated or lightweight tag `vMAJOR.MINOR.PATCH` (or a prerelease such as `v1.2.3-rc.1`) to run `release.yml`. It validates and builds that tagged commit, gathers all desktop SDKs and the tested iOS SDK, assembles and checks packages, then creates a GitHub Release with those exact files. Prerelease versions create prereleases. Only the final publication job has `contents: write`. A manual run creates a draft release and requires an existing matching tag. No binaries are rebuilt after package verification. NuGet.org, Maven Central, crates.io and vcpkg/Conan publication can be added later without changing the ABI or archive format.
+
+## iOS device and simulator SDK
+
+`FormulaBuilder-VERSION-ios.tar.gz` contains `FormulaBuilder.xcframework`, the public C header and module map, the binding sources and consumer examples, a local Swift package manifest, and a version/commit/hash manifest. It includes `ios-arm64` for devices and a universal simulator framework containing `iossimulator-arm64` and `iossimulator-x64`. Minimum deployment target is iOS 15. The exporter targets .NET 10 and shares the desktop export implementation; the core's net6.0/net8.0 managed targets and desktop exporter are unchanged.
+
+In Xcode, add the XCFramework to your application and select **Embed & Sign**. Import `FormulaBuilder` from Swift or include `formulabuilder.h` from C/C++. Alternatively add the unpacked archive as a local Swift package. Device signing uses the consuming application's signing identity; the distributed framework is ad-hoc signed. Build and simulator slices are distinct; a macOS ARM64 library cannot substitute for either.
+
+The existing C++, Rust and C# native wrappers accept the absolute embedded framework executable path: `Bundle.main.privateFrameworksPath + "/FormulaBuilder.framework/FormulaBuilder"`. C++ and Rust callers use the same ABI and owned-handle APIs as desktop. Java's desktop FFM/JAR requires a JVM and is not an iOS runtime integration. .NET iOS/MAUI applications should normally reference the managed `FormulaBuilder` package and let the application AOT compile it, rather than embed a second .NET runtime. The desktop `NativeInterop` NuGet does not automatically embed the XCFramework.
+
+Build on macOS with Xcode, an installed iOS simulator runtime, .NET SDK 10, Python 3.12+ and the supported Native AOT runtime packs:
+
+```sh
+python3 scripts/build_ios_distribution.py --version 1.2.3
+```
+
+The GitHub iOS job builds all three RIDs with Release optimization and coverage instrumentation disabled, checks binary architectures, builds a device-side C link probe, packages the XCFramework, then unpacks the archive and runs the existing C++ consumer inside a simulator app. This tests every scalar type, missing/unknown parameter errors, and registry/formula lifetimes against the exact distributed simulator framework. A second Intel macOS job downloads the same SDK archive and repeats the consumer on an x64 simulator, without rebuilding its binaries. Both simulator architectures must pass before release assembly. Rust bindings are compile-checked for all three iOS targets. A device binary is built and link-checked; physical-device execution and provisioning are not part of hosted CI. The release assembly requires this archive by default, verifies the slice hashes and includes it in SHA256SUMS. Pass an explicit desktop-only `-RuntimeIdentifiers` list when assembling a local desktop preview.

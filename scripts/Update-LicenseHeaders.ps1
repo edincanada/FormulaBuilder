@@ -27,7 +27,7 @@ function Get-CommentStyle([string]$Path) {
     if ($Path.EndsWith('.cs.txt', [StringComparison]::OrdinalIgnoreCase)) { return 'CStyle' }
     if ([IO.Path]::GetFileName($Path) -in '.gitignore', 'CMakeLists.txt') { return 'Hash' }
     switch ([IO.Path]::GetExtension($Path).ToLowerInvariant()) {
-        { $_ -in '.cs', '.java', '.h', '.hpp', '.cpp', '.rs', '.js', '.css' } { return 'CStyle' }
+        { $_ -in '.cs', '.java', '.h', '.hpp', '.cpp', '.mm', '.rs', '.js', '.css' } { return 'CStyle' }
         { $_ -in '.ps1', '.psm1', '.psd1' } { return 'PowerShell' }
         { $_ -in '.xml', '.html', '.csproj', '.props', '.targets', '.runsettings', '.md' } { return 'Markup' }
         { $_ -in '.yaml', '.yml', '.py', '.toml', '.cmake' } { return 'Hash' }

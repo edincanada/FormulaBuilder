@@ -19,7 +19,7 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [string]$InputDirectory = 'artifacts/distribution',
     [string]$OutputDirectory = 'artifacts/release',
-    [string[]]$RuntimeIdentifiers = @('win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64'),
+    [string[]]$RuntimeIdentifiers = @('win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64','ios'),
     [string]$JavaHome = $env:JAVA_HOME
 )
 . "$PSScriptRoot/Distribution.Common.ps1"
@@ -33,7 +33,7 @@ $work = Join-Path $root "artifacts/release-work/$([Guid]::NewGuid().ToString('N'
 $firstSdk = $null
 $commit = & git -C $root rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine release commit.' }
-foreach ($rid in $RuntimeIdentifiers) {
+foreach ($rid in $RuntimeIdentifiers | Where-Object { $_ -ne 'ios' }) {
     if ($rid -notin 'win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64') { throw "Unsupported RID: $rid" }
     $extension = if ($rid.StartsWith('win-')) { 'zip' } else { 'tar.gz' }
     $name = "FormulaBuilder-$Version-$rid.$extension"
@@ -51,7 +51,24 @@ foreach ($rid in $RuntimeIdentifiers) {
     Copy-Item -LiteralPath $archive -Destination $output
     if (!$firstSdk) { $firstSdk = $sdk }
 }
-if (!$firstSdk) { throw 'At least one platform package is required.' }
+if ('ios' -in $RuntimeIdentifiers) {
+    $name = "FormulaBuilder-$Version-ios.tar.gz"
+    $archive = Join-Path $inputPath $name
+    if (!(Test-Path -LiteralPath $archive)) { throw "Missing iOS package: $name" }
+    $sdk = Join-Path $work 'ios'
+    Expand-DistributionArchive $archive $sdk
+    $manifest = Get-Content "$sdk/manifest.json" -Raw | ConvertFrom-Json
+    if ($manifest.version -ne $Version -or $manifest.rid -ne 'ios' -or $manifest.abiVersion -ne 1 -or $manifest.commit -ne $commit) { throw 'iOS manifest mismatch.' }
+    $rids = @()
+    foreach ($slice in $manifest.slices) {
+        $rids += $slice.rids
+        $library = Join-Path $sdk $slice.library
+        if ((Get-FileHash $library -Algorithm SHA256).Hash.ToLowerInvariant() -ne $slice.sha256) { throw 'iOS binary hash mismatch.' }
+    }
+    if (($rids | Sort-Object) -join ',' -ne 'ios-arm64,iossimulator-arm64,iossimulator-x64') { throw 'Incomplete iOS framework slices.' }
+    Copy-Item -LiteralPath $archive -Destination $output
+}
+if (!$firstSdk) { throw 'At least one desktop package is required to assemble the managed and cross-platform release assets.' }
 Invoke-Tool dotnet 'pack' "$root/src/FormulaBuilder/FormulaBuilder.csproj" '-c' 'Release' "-p:Version=$Version" '-o' $output
 Invoke-Tool dotnet 'pack' "$firstSdk/bindings/csharp/FormulaBuilder.NativeInterop.csproj" '-c' 'Release' "-p:Version=$Version" "-p:NativeAssetsDirectory=$work/assets" '-o' $output
 $managed = "$work/managed"
