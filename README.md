@@ -24,9 +24,13 @@ Open [the HTML developer documentation](docs/index.html) directly in your browse
 
 Regenerate the documentation with `./scripts/Build-Documentation.ps1`; use `./scripts/Build-Documentation.ps1 -Check` to detect stale output, verify every registered operation has examples, validate all serialization round trips against expected results, and compile/execute the documented C# programs. Authoring sources are under `tools/FormulaBuilder.Documentation`; generated HTML is committed under `docs`.
 
-For Java/native interop, see the [runnable Java example](samples/java/README.md). The separate `samples/FormulaBuilder.Native` project publishes a Native AOT shared library with a small C API; JDK 22+ calls it through its built-in Foreign Function & Memory API, without the smoke application or a JNI bridge.
+For Java/native interop, see the [runnable Java example](samples/java/README.md). The separate `src/FormulaBuilder.Native` project publishes a Native AOT shared library with a versioned C API; JDK 22+ calls it through its built-in Foreign Function & Memory API, without the smoke application or a JNI bridge.
 
 The [parallel Java and Python smoke suite](samples/smoke/README.md) loads 21 JSON/XML/YAML collection files, registers formulas concurrently, and evaluates quadratics, a general 4×4 determinant, Newton iterations, Taylor sine, Gaussian density, compound growth and the law of cosines concurrently. Run `./scripts/Test-NativeInterop.ps1` to publish the host's Native AOT shared library and validate both runners' JSON-lines stdout. CI configures Windows, Linux and macOS on x64 and ARM64.
+
+## Binaries and language bindings
+
+See [distribution and binding instructions](DISTRIBUTION.md) for managed DLLs, Native AOT shared libraries, C++, Rust, Java and C# bindings, local package checks and tagged GitHub Releases.
 
 ## Load and evaluate
 

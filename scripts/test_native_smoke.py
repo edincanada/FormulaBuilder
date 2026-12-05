@@ -15,7 +15,9 @@
 """Regression checks for native registry lifetimes, errors, and stdout validation."""
 
 import argparse
+import ctypes
 import json
+import struct
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -146,9 +148,82 @@ class NativeTests(unittest.TestCase):
             self.native.release(handle)
 
 
+class Scalar(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int32), ("flags", ctypes.c_uint32),
+                ("low", ctypes.c_uint64), ("high", ctypes.c_uint64)]
+
+
+class TypedAbiTests(unittest.TestCase):
+    library = None
+
+    @classmethod
+    def setUpClass(cls):
+        lib = cls.library
+        lib.fb_abi_version.argtypes = []
+        lib.fb_abi_version.restype = ctypes.c_int32
+        lib.fb_create_json.argtypes = [ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(ctypes.c_int64)]
+        lib.fb_create_json.restype = ctypes.c_int32
+        lib.fb_set_value.argtypes = [ctypes.c_int64, ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(Scalar)]
+        lib.fb_set_value.restype = ctypes.c_int32
+        lib.fb_evaluate_value.argtypes = [ctypes.c_int64, ctypes.POINTER(Scalar)]
+        lib.fb_evaluate_value.restype = ctypes.c_int32
+
+    def create(self, kind):
+        text = json.dumps(dict(name="π", type=kind), ensure_ascii=False).encode("utf-8")
+        handle = ctypes.c_int64()
+        self.assertEqual(0, self.library.fb_create_json(text, len(text), ctypes.byref(handle)))
+        self.addCleanup(self.library.fb_release, handle.value)
+        return handle.value
+
+    def test_version_layout_and_exact_values(self):
+        self.assertEqual(1, self.library.fb_abi_version())
+        self.assertEqual(24, ctypes.sizeof(Scalar))
+        cases = [("boolean", Scalar(0, 0, 1, 0)),
+                 ("int32", Scalar(1, 0, (-2147483648) & ((1 << 64) - 1), 0)),
+                 ("int64", Scalar(2, 0, 9223372036854775807, 0)),
+                 ("single", Scalar(3, 0, struct.unpack("<I", struct.pack("<f", -0.0))[0], 0)),
+                 ("double", Scalar(4, 0, struct.unpack("<Q", struct.pack("<d", 1.23456789012345))[0], 0)),
+                 ("decimal", Scalar(5, 0x801c0000, (1 << 64) - 1, (1 << 32) - 1))]
+        for kind, value in cases:
+            with self.subTest(kind=kind):
+                handle = self.create(kind)
+                self.assertEqual(0, self.library.fb_set_value(handle, "π".encode(), 2, ctypes.byref(value)))
+                result = Scalar()
+                self.assertEqual(0, self.library.fb_evaluate_value(handle, ctypes.byref(result)))
+                self.assertEqual(bytes(value), bytes(result))
+
+    def test_invalid_payloads_and_nulls_are_rejected(self):
+        handle = self.create("double")
+        invalid = [Scalar(6, 0, 0, 0), Scalar(0, 0, 2, 0), Scalar(1, 0, 1 << 31, 0),
+                   Scalar(3, 0, 1 << 32, 0), Scalar(4, 0, 0x7ff0000000000000, 0),
+                   Scalar(4, 1, 0, 0), Scalar(4, 0, 0, 1),
+                   Scalar(5, 29 << 16, 0, 0), Scalar(5, 1, 0, 0), Scalar(5, 0, 0, 1 << 32)]
+        for value in invalid:
+            with self.subTest(type=value.type, flags=value.flags, low=value.low, high=value.high):
+                self.assertEqual(1, self.library.fb_set_value(handle, "π".encode(), 2, ctypes.byref(value)))
+        self.assertEqual(1, self.library.fb_set_value(handle, b"x", 1, None))
+        self.assertEqual(1, self.library.fb_evaluate_value(handle, None))
+        result = Scalar(5, 123, 456, 789)
+        self.assertEqual(1, self.library.fb_evaluate_value(handle, ctypes.byref(result)))
+        self.assertEqual(bytes(Scalar()), bytes(result))
+
+    def test_errors_preserve_utf8_and_reject_invalid_utf8(self):
+        handle = self.create("double")
+        value = Scalar(4, 0, 0, 0)
+        self.assertEqual(1, self.library.fb_set_value(handle, b"\xff", 1, ctypes.byref(value)))
+        name = "不存在".encode()
+        self.assertEqual(1, self.library.fb_set_value(handle, name, len(name), ctypes.byref(value)))
+        count = self.library.fb_last_error(None, 0)
+        for size in range(1, count + 1):
+            buffer = ctypes.create_string_buffer(size)
+            self.assertEqual(count, self.library.fb_last_error(buffer, size))
+            buffer.value.decode("utf-8")  # Truncation must not split a code point.
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", required=True)
     args = parser.parse_args()
     NativeTests.native = Native(args.library)
+    TypedAbiTests.library = NativeTests.native.library
     unittest.main(argv=[sys.argv[0]])

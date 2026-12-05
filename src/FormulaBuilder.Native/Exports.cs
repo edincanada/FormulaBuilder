@@ -17,12 +17,13 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using System.Text;
 using FormulaBuilder.Serialization;
 
 namespace FormulaBuilder.Native;
 
-/// <summary>C ABI sample: serialized formulas, shared registries, and Double parameters/results.</summary>
+/// <summary>Version 1 C ABI: serialized formulas, shared registries, and typed scalar values.</summary>
 public static unsafe class Exports
 {
     private static readonly object Gate = new();
@@ -39,7 +40,7 @@ public static unsafe class Exports
     private static long _nextHandle;
     [ThreadStatic] private static string? _lastError;
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_create_json")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_create_json")]
     public static int CreateJson(byte* json, int length, long* handle)
     {
         try
@@ -55,7 +56,7 @@ public static unsafe class Exports
         catch (Exception error) { _lastError = error.Message; return 1; }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_registry_create")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_registry_create")]
     public static int CreateRegistry(long* handle)
     {
         try
@@ -76,7 +77,7 @@ public static unsafe class Exports
         catch (Exception error) { _lastError = error.Message; return 1; }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_register_formulas")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_register_formulas")]
     public static int RegisterFormulas(long handle, byte* format, int formatLength, byte* document, int documentLength)
     {
         try
@@ -91,7 +92,7 @@ public static unsafe class Exports
         catch (Exception error) { _lastError = error.Message; return 1; }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_compile")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_compile")]
     public static int Compile(long registry, byte* ns, int nsLength, byte* name, int nameLength, long* handle)
     {
         try
@@ -106,7 +107,7 @@ public static unsafe class Exports
         catch (Exception error) { _lastError = error.Message; return 1; }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_registry_release")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_registry_release")]
     public static int ReleaseRegistry(long handle)
     {
         try
@@ -119,7 +120,7 @@ public static unsafe class Exports
         catch (Exception error) { _lastError = error.Message; return 1; }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_set_double")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_set_double")]
     public static int SetDouble(long handle, byte* name, int nameLength, double value)
     {
         try
@@ -137,7 +138,7 @@ public static unsafe class Exports
         catch (Exception error) { _lastError = error.Message; return 1; }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_evaluate_double")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_evaluate_double")]
     public static int EvaluateDouble(long handle, double* result)
     {
         try
@@ -156,7 +157,7 @@ public static unsafe class Exports
         catch (Exception error) { _lastError = error.Message; return 1; }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_release")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_release")]
     public static int Release(long handle)
     {
         try
@@ -172,7 +173,7 @@ public static unsafe class Exports
     }
 
     /// <summary>Returns required UTF-8 capacity including NUL, or -1 for invalid arguments.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "fb_last_error")]
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_last_error")]
     public static int LastError(byte* buffer, int capacity)
     {
         try
@@ -192,6 +193,49 @@ public static unsafe class Exports
             return required;
         }
         catch (Exception) { if (buffer != null && capacity > 0) buffer[0] = 0; return -1; }
+    }
+
+    // ABI version is independent of the package version. New compatible exports retain version 1.
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_abi_version")]
+    public static int AbiVersion() => 1;
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_set_value")]
+    public static int SetValue(long handle, byte* name, int nameLength, NativeValue* value)
+    {
+        try
+        {
+            if (value == null) throw new ArgumentException("Null value buffer.");
+            string parameter = ReadUtf8(name, nameLength);
+            var scalar = value->ToScalar();
+            var entry = GetContext(handle);
+            lock (entry.Gate)
+            {
+                EnsureActive(entry);
+                entry.Context.SetParameter(parameter, scalar);
+            }
+            _lastError = null;
+            return 0;
+        }
+        catch (Exception error) { _lastError = error.Message; return 1; }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) }, EntryPoint = "fb_evaluate_value")]
+    public static int EvaluateValue(long handle, NativeValue* result)
+    {
+        try
+        {
+            if (result == null) throw new ArgumentException("Null result buffer.");
+            *result = default;
+            var entry = GetContext(handle);
+            lock (entry.Gate)
+            {
+                EnsureActive(entry);
+                *result = NativeValue.FromScalar(entry.Context.Evaluate());
+            }
+            _lastError = null;
+            return 0;
+        }
+        catch (Exception error) { _lastError = error.Message; return 1; }
     }
 
     private static string ReadUtf8(byte* text, int length)

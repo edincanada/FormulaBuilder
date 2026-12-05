@@ -1,0 +1,125 @@
+# Copyright 2026 Ed Arvelaez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag (manual runs create a draft)
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      ref: ${{ steps.version.outputs.ref }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+      - id: version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          . ./scripts/Distribution.Common.ps1
+          $tag = $env:RELEASE_TAG
+          if (!$tag.StartsWith('v')) { throw 'Version tags must start with v.' }
+          $version = $tag.Substring(1)
+          Assert-DistributionVersion $version
+          $commit = git rev-parse "refs/tags/$tag^{commit}"
+          if ($LASTEXITCODE -ne 0 -or $commit -ne (git rev-parse HEAD)) { throw 'An existing matching version tag is required.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "ref=$commit" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+  checks:
+    needs: prepare
+    uses: ./.github/workflows/validation.yml
+    with:
+      ref: ${{ needs.prepare.outputs.ref }}
+  packages:
+    needs: prepare
+    uses: ./.github/workflows/distribution.yml
+    with:
+      ref: ${{ needs.prepare.outputs.ref }}
+      version: ${{ needs.prepare.outputs.version }}
+  assemble:
+    needs: [prepare, checks, packages]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+            10.0.x
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: '25'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sdk-*
+          merge-multiple: true
+          path: artifacts/distribution
+      - name: Assemble and verify release packages
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: ./scripts/Complete-Distribution.ps1 -Version $env:RELEASE_VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          if-no-files-found: error
+          path: artifacts/release/*
+  publish:
+    needs: [prepare, assemble]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release
+      - name: Publish tested assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          cd release
+          sha256sum --check SHA256SUMS
+          flags=(--verify-tag --generate-notes)
+          if [[ "$RELEASE_VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          if [[ "$MANUAL" == true ]]; then flags+=(--draft); fi
+          gh release create "$RELEASE_TAG" ./* "${flags[@]}"

@@ -20,7 +20,8 @@ param(
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$Python = 'python',
     [ValidateRange(1, 1000)][int]$Repetitions = 8,
-    [string]$ResultsDirectory = 'artifacts/native-interop'
+    [string]$ResultsDirectory = 'artifacts/native-interop',
+    [string]$LibraryPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +42,7 @@ if (![IO.Path]::IsPathRooted($ResultsDirectory)) { $ResultsDirectory = Join-Path
 $ResultsDirectory = [IO.Path]::GetFullPath($ResultsDirectory)
 $nativeDirectory = Join-Path $ResultsDirectory $RuntimeIdentifier
 $classes = Join-Path $nativeDirectory 'java'
-$library = Join-Path $nativeDirectory "FormulaBuilder.Native$extension"
+$library = if ($LibraryPath) { [IO.Path]::GetFullPath($LibraryPath, $root) } else { Join-Path $nativeDirectory "FormulaBuilder.Native$extension" }
 $smoke = Join-Path $root 'samples/smoke'
 New-Item -ItemType Directory -Force -Path $classes | Out-Null
 
@@ -49,8 +50,10 @@ Push-Location $root
 try {
     & dotnet run --project samples/FormulaBuilder.SmokeFixtures -c Release -- (Join-Path $smoke 'fixtures') --check
     if ($LASTEXITCODE -ne 0) { throw 'Smoke fixtures are stale.' }
-    & dotnet publish samples/FormulaBuilder.Native -c Release -r $RuntimeIdentifier -p:PublishAot=true -o $nativeDirectory
-    if ($LASTEXITCODE -ne 0) { throw 'Native library publication failed.' }
+    if (!$LibraryPath) {
+        & dotnet publish src/FormulaBuilder.Native -c Release -r $RuntimeIdentifier -p:PublishAot=true -o $nativeDirectory
+        if ($LASTEXITCODE -ne 0) { throw 'Native library publication failed.' }
+    }
     & $Python -B scripts/test_native_smoke.py --library $library
     if ($LASTEXITCODE -ne 0) { throw 'Native ABI or output validator regression checks failed.' }
     & $javac --release 22 -d $classes samples/java/FormulaExample.java samples/java/FormulaSmoke.java

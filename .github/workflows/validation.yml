@@ -1,0 +1,106 @@
+# Copyright 2026 Ed Arvelaez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Validation checks
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows .NET
+            os: windows-latest
+            rid: win-x64
+            mode: dotnet
+          - name: Windows native AOT
+            os: windows-latest
+            rid: win-x64
+            mode: native-aot
+          - name: Linux native AOT
+            os: ubuntu-22.04
+            rid: linux-x64
+            mode: native-aot
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+            10.0.x
+      - name: Check runtime source
+        shell: pwsh
+        run: ./scripts/Check-Source.ps1
+      - name: Check copyright headers and last-modified years (no changes)
+        shell: pwsh
+        run: ./scripts/Update-LicenseHeaders.ps1 -Check
+      - name: Test license header maintenance
+        shell: pwsh
+        run: ./scripts/Test-LicenseHeaders.ps1
+      - name: Test native coverage report validation
+        shell: pwsh
+        run: ./scripts/Test-AotReports.ps1
+      - name: Build solution
+        run: dotnet build FormulaBuilder.sln -c Release --nologo
+      - name: Test and enforce coverage
+        shell: pwsh
+        run: ./scripts/Test.ps1 -ResultsDirectory artifacts/coverage/managed
+      - name: Validate documentation and compile its examples
+        shell: pwsh
+        run: ./scripts/Build-Documentation.ps1 -Check
+      - name: Run managed smoke test
+        if: matrix.mode == 'dotnet'
+        run: dotnet run --project samples/FormulaBuilder.AotSmoke -c Release --no-build
+      - name: Install Linux Native AOT prerequisites
+        if: runner.os == 'Linux' && matrix.mode == 'native-aot'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang zlib1g-dev
+      - name: Run shared unit tests as Native AOT and report coverage
+        if: matrix.mode == 'native-aot'
+        shell: pwsh
+        run: ./scripts/Test-Aot.ps1 -RuntimeIdentifier ${{ matrix.rid }} -ManagedResultsDirectory artifacts/coverage/managed
+      - name: Publish Native AOT with reflection disabled
+        if: matrix.mode == 'native-aot'
+        run: dotnet publish samples/FormulaBuilder.AotSmoke -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o artifacts/aot
+      - name: Run native smoke test
+        if: matrix.mode == 'native-aot'
+        shell: pwsh
+        run: |
+          if ($IsWindows) { & ./artifacts/aot/FormulaBuilder.AotSmoke.exe }
+          else { & ./artifacts/aot/FormulaBuilder.AotSmoke }
+          if ($LASTEXITCODE -ne 0) { throw 'Native smoke test failed.' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-${{ matrix.rid }}-${{ matrix.mode }}
+          path: |
+            artifacts/coverage/**/coverage.cobertura.xml
+            artifacts/coverage/**/*.trx
+            artifacts/coverage/native-*/**/raw.cobertura.xml
+            artifacts/coverage/native-*/**/tests.xml
+            artifacts/coverage/native-*/**/Summary.md
+            artifacts/coverage/native-*/**/report/**

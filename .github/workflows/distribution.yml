@@ -1,0 +1,93 @@
+# Copyright 2026 Ed Arvelaez
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Build and test SDKs
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  sdk:
+    name: SDK (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            architecture: x64
+          - os: windows-11-arm
+            rid: win-arm64
+            architecture: arm64
+          - os: ubuntu-22.04
+            rid: linux-x64
+            architecture: x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+            architecture: arm64
+          - os: macos-15-intel
+            rid: osx-x64
+            architecture: x64
+          - os: macos-15
+            rid: osx-arm64
+            architecture: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: '25'
+          architecture: ${{ matrix.architecture }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          architecture: ${{ matrix.architecture }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux Native AOT prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang zlib1g-dev cmake
+      - name: Build, package and test all bindings
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: ./scripts/Build-Distribution.ps1 -Version $env:RELEASE_VERSION -RuntimeIdentifier ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdk-${{ matrix.rid }}
+          if-no-files-found: error
+          path: |
+            artifacts/distribution/FormulaBuilder-*.zip
+            artifacts/distribution/FormulaBuilder-*.tar.gz
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: native-interop-${{ matrix.rid }}
+          path: artifacts/distribution/work/**/interop/**/*.jsonl

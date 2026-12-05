@@ -32,5 +32,5 @@ limitations under the License.
   <ItemGroup Condition="'$(PublishAot)' == 'true'">
     <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="$(NativeAotRuntimeVersion)" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="../../src/FormulaBuilder/FormulaBuilder.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../FormulaBuilder/FormulaBuilder.csproj" /></ItemGroup>
 </Project>
