@@ -150,7 +150,7 @@ def build(version, destination):
         binaries[rid] = native / "FormulaBuilder.Native.dylib"
         # Assert architecture and Apple platform load commands before assembling the framework.
         expected = "x86_64" if rid.endswith("x64") else "arm64"
-        run("xcrun", "lipo", "-verify_arch", expected, binaries[rid])
+        run("xcrun", "lipo", binaries[rid], "-verify_arch", expected)
     universal = work / "simulator.dylib"
     run("xcrun", "lipo", "-create", binaries["iossimulator-arm64"], binaries["iossimulator-x64"], "-output", universal)
     device = work / "device/FormulaBuilder.framework"

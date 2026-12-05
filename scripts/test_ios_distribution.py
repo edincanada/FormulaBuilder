@@ -85,6 +85,30 @@ class PackagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "metadata"):
             validate(self.sdk, self.version)
 
+    def test_architecture_checks_respect_lipo_variadic_option(self):
+        checked = []
+
+        def tool(*args):
+            if args[:2] == ("xcrun", "lipo") and "-verify_arch" in args:
+                option = args.index("-verify_arch")
+                # lipo consumes every remaining argument as an architecture.
+                architectures = args[option + 1:]
+                if not architectures or any(a not in ("arm64", "x86_64") for a in architectures):
+                    raise ValueError("lipo: unknown architecture specification")
+                inputs = args[2:option]
+                if len(inputs) != 1 or Path(inputs[0]).suffix != ".dylib":
+                    raise ValueError("lipo: missing input file")
+                checked.extend(architectures)
+
+        # Stop after publication and architecture checks, before framework packaging.
+        with patch.object(builder.platform, "system", return_value="Darwin"), \
+                patch.object(builder, "output", return_value="bindings/rust/Cargo.toml"), \
+                patch.object(builder, "run", side_effect=tool), \
+                patch.object(builder, "framework", side_effect=InterruptedError("checks complete")):
+            with self.assertRaisesRegex(InterruptedError, "checks complete"):
+                builder.build(self.version, self.sdk / "distribution")
+        self.assertEqual(["arm64", "arm64", "x86_64"], checked)
+
 
 if __name__ == "__main__":
     unittest.main()
