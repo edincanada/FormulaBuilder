@@ -67,7 +67,17 @@ Build-Distribution publishes once, runs the established Java/Python ABI smoke su
 
 `validate.yml` reuses `validation.yml` for the existing checks and `distribution.yml` for the desktop and iOS SDK builds and consumer checks. Successful SDK archives are available as Actions artifacts for development builds. A PR does not publish releases.
 
-Push an existing annotated or lightweight tag `vMAJOR.MINOR.PATCH` (or a prerelease such as `v1.2.3-rc.1`) to run `release.yml`. It validates and builds that tagged commit, gathers all desktop SDKs and the tested iOS SDK, assembles and checks packages, then creates a GitHub Release with those exact files. Prerelease versions create prereleases. Only the final publication job has `contents: write`. A manual run creates a draft release and requires an existing matching tag. No binaries are rebuilt after package verification. NuGet.org, Maven Central, crates.io and vcpkg/Conan publication can be added later without changing the ABI or archive format.
+Push an existing annotated or lightweight tag `vMAJOR.MINOR.PATCH` (or a prerelease such as `v1.2.3-rc.1`) to run `release.yml`. It validates and builds that tagged commit, gathers all desktop SDKs and the tested iOS SDK, assembles and checks packages, then creates a GitHub Release in the public [FormulaBuilder-Release repository](https://github.com/edincanada/FormulaBuilder-Release) with those exact files. Prerelease versions create prereleases. A manual run creates a draft release and requires an existing matching source tag. No binaries are rebuilt after package verification. NuGet.org, Maven Central, crates.io and vcpkg/Conan publication can be added later without changing the ABI or archive format.
+
+Configure publication once:
+
+1. Initialize `edincanada/FormulaBuilder-Release` with a commit, such as a README. Releases need a commit to tag in that repository.
+2. Give the fine-grained personal access token access to `edincanada/FormulaBuilder-Release` with **Contents: Read and write** repository permission.
+3. In the private source repository, open **Settings > Secrets and variables > Actions > New repository secret**. Name it `RELEASE_REPO_TOKEN` and paste the token as its value. Store the token only as a secret.
+
+Only the final publication step receives this token. The workflow's built-in token retains `contents: read`. The public version tag is created against the public repository's default-branch commit; the private source history is never pushed there. Release notes and SDK manifests record the source commit used to build the binaries. The public repository's automatically generated source archives contain its own documentation history; consumers should download the uploaded SDKs and packages.
+
+To publish the existing `v0.1.0` assets through this workflow, first push the workflow changes, then open **Actions > Release > Run workflow**, select the branch containing the updated workflow (for example, `develop`), and enter `v0.1.0` as the tag. GitHub requires the workflow file with `workflow_dispatch` to also exist on the source repository's default branch for manual runs to be available. This rebuilds and verifies the existing tagged source and creates a draft in the public repository for you to publish. Rerunning the original release run uses the original workflow. Do not move the existing source tag. An existing destination release is not overwritten; publication fails if that version already has a release there.
 
 ## iOS device and simulator SDK
 

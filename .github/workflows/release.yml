@@ -102,7 +102,7 @@ jobs:
     needs: [prepare, assemble]
     runs-on: ubuntu-22.04
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -111,15 +111,29 @@ jobs:
       - name: Publish tested assets
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          GH_REPO: edincanada/FormulaBuilder-Release
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          SOURCE_COMMIT: ${{ needs.prepare.outputs.ref }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo '::error::Add the RELEASE_REPO_TOKEN Actions secret to the source repository, with Contents read/write access to edincanada/FormulaBuilder-Release.'
+            exit 1
+          fi
+          # Resolve a commit from the public repository; never push private source history.
+          target_branch=$(gh api "repos/$GH_REPO" --jq '.default_branch')
+          if ! target_commit=$(gh api "repos/$GH_REPO/commits/$target_branch" --jq '.sha'); then
+            echo '::error::The release repository must have an initial commit (for example, a README) and be accessible to RELEASE_REPO_TOKEN.'
+            exit 1
+          fi
           cd release
           sha256sum --check SHA256SUMS
-          flags=(--verify-tag --generate-notes)
+          notes_file="$RUNNER_TEMP/formulabuilder-release-notes.md"
+          printf 'FormulaBuilder %s\n\nBuilt and tested from source commit `%s`.\n\nDownload the package for your platform and use SHA256SUMS to verify the assets.\n' "$RELEASE_VERSION" "$SOURCE_COMMIT" > "$notes_file"
+          # GitHub creates a missing version tag against the public repository's commit.
+          flags=(--target "$target_commit" --title "FormulaBuilder $RELEASE_VERSION" --notes-file "$notes_file")
           if [[ "$RELEASE_VERSION" == *-* ]]; then flags+=(--prerelease); fi
           if [[ "$MANUAL" == true ]]; then flags+=(--draft); fi
           gh release create "$RELEASE_TAG" ./* "${flags[@]}"
