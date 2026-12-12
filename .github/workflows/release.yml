@@ -82,6 +82,9 @@ jobs:
         with:
           distribution: microsoft
           java-version: '25'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/download-artifact@v8
         with:

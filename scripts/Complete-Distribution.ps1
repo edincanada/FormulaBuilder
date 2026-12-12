@@ -19,7 +19,7 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [string]$InputDirectory = 'artifacts/distribution',
     [string]$OutputDirectory = 'artifacts/release',
-    [string[]]$RuntimeIdentifiers = @('win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64','ios'),
+    [string[]]$RuntimeIdentifiers = @('win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64','ios','android-arm64','android-x64'),
     [string]$JavaHome = $env:JAVA_HOME
 )
 . "$PSScriptRoot/Distribution.Common.ps1"
@@ -33,7 +33,7 @@ $work = Join-Path $root "artifacts/release-work/$([Guid]::NewGuid().ToString('N'
 $firstSdk = $null
 $commit = & git -C $root rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine release commit.' }
-foreach ($rid in $RuntimeIdentifiers | Where-Object { $_ -ne 'ios' }) {
+foreach ($rid in $RuntimeIdentifiers | Where-Object { $_ -ne 'ios' -and !$_.StartsWith('android-') }) {
     if ($rid -notin 'win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64') { throw "Unsupported RID: $rid" }
     $extension = if ($rid.StartsWith('win-')) { 'zip' } else { 'tar.gz' }
     $name = "FormulaBuilder-$Version-$rid.$extension"
@@ -66,6 +66,16 @@ if ('ios' -in $RuntimeIdentifiers) {
         if ((Get-FileHash $library -Algorithm SHA256).Hash.ToLowerInvariant() -ne $slice.sha256) { throw 'iOS binary hash mismatch.' }
     }
     if (($rids | Sort-Object) -join ',' -ne 'ios-arm64,iossimulator-arm64,iossimulator-x64') { throw 'Incomplete iOS framework slices.' }
+    Copy-Item -LiteralPath $archive -Destination $output
+}
+foreach ($rid in $RuntimeIdentifiers | Where-Object { $_.StartsWith('android-') }) {
+    if ($rid -notin 'android-arm64','android-x64') { throw "Unsupported Android RID: $rid" }
+    $name = "FormulaBuilder-$Version-$rid.tar.gz"
+    $archive = Join-Path $inputPath $name
+    if (!(Test-Path -LiteralPath $archive)) { throw "Missing Android package: $name" }
+    $sdk = Join-Path $work $rid
+    Expand-DistributionArchive $archive $sdk
+    Invoke-Tool python "$PSScriptRoot/validate_android_sdk.py" $sdk '--version' $Version '--rid' $rid '--commit' $commit
     Copy-Item -LiteralPath $archive -Destination $output
 }
 if (!$firstSdk) { throw 'At least one desktop package is required to assemble the managed and cross-platform release assets.' }

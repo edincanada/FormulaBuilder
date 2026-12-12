@@ -16,7 +16,7 @@ limitations under the License.
 
 # Binaries and bindings
 
-A tagged GitHub Release contains a managed NuGet package and DLL archive, a native-interoperability NuGet package, six desktop SDK archives and an iOS XCFramework SDK, a binding-source archive, Java binary/source JARs, a Rust crate, and SHA256SUMS. All assets share the tag version and source commit. Package registries are not published automatically.
+A tagged GitHub Release contains a managed NuGet package and DLL archive, a native-interoperability NuGet package, six desktop SDK archives, two Android SDK archives and an iOS XCFramework SDK, a binding-source archive, Java binary/source JARs, a Rust crate, and SHA256SUMS. All assets share the tag version and source commit. Package registries are not published automatically.
 
 ## Supported packages
 
@@ -24,7 +24,7 @@ A tagged GitHub Release contains a managed NuGet package and DLL archive, a nati
 - `FormulaBuilder.NativeInterop`: a .NET 8 C# wrapper plus native libraries under `runtimes/{rid}/native`. Publish your application with an explicit RID. Construct `FormulaBuilder.NativeInterop.NativeLibrary` with the absolute deployed native-library path. The wrapper has no dependency on the managed FormulaBuilder package.
 - Platform SDK: `lib/FormulaBuilder.Native.dll`, `.so`, or `.dylib`, a reusable Java JAR, `bindings/`, executable consumer examples under `tests/distribution/`, formula documents, this guide, LICENSE and `manifest.json`.
 
-Desktop RIDs are `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`. CI builds and runs each SDK on its matching host. Linux artifacts use glibc, not musl/Alpine; x64 is built on Ubuntu 22.04 and ARM64 on Ubuntu 24.04. The manifest records the supported baseline. macOS packages target macOS 15+. Native AOT bundles its runtime but still requires the documented OS libraries. iOS is distributed separately as an XCFramework SDK; other mobile platforms and static libraries are outside these packages.
+Desktop RIDs are `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`. CI builds and runs each SDK on its matching host. Linux artifacts use glibc, not musl/Alpine; x64 is built on Ubuntu 22.04 and ARM64 on Ubuntu 24.04. The manifest records the supported baseline. macOS packages target macOS 15+. Native AOT bundles its runtime but still requires the documented OS libraries. Android has separate ARM64/x64 SDKs; iOS has an XCFramework SDK. Static libraries are outside these packages.
 
 ## Use the bindings
 
@@ -65,9 +65,28 @@ Build-Distribution publishes once, runs the established Java/Python ABI smoke su
 
 ## GitHub workflow
 
-`validate.yml` reuses `validation.yml` for the existing checks and `distribution.yml` for the desktop and iOS SDK builds and consumer checks. Successful SDK archives are available as Actions artifacts for development builds. A PR does not publish releases.
+`validate.yml` reuses `validation.yml` for the existing checks and `distribution.yml` for the desktop, Android and iOS SDK builds and consumer checks. Successful SDK archives are available as Actions artifacts for development builds. A PR does not publish releases.
 
-Push an existing annotated or lightweight tag `vMAJOR.MINOR.PATCH` (or a prerelease such as `v1.2.3-rc.1`) to run `release.yml`. It validates and builds that tagged commit, gathers all desktop SDKs and the tested iOS SDK, assembles and checks packages, then creates a GitHub Release in the public [FormulaBuilder-Release repository](https://github.com/edincanada/FormulaBuilder-Release) with those exact files. Prerelease versions create prereleases. A manual run creates a draft release and requires an existing matching source tag. No binaries are rebuilt after package verification. NuGet.org, Maven Central, crates.io and vcpkg/Conan publication can be added later without changing the ABI or archive format.
+Push an existing annotated or lightweight tag `vMAJOR.MINOR.PATCH` (or a prerelease such as `v1.2.3-rc.1`) to run `release.yml`. It validates and builds that tagged commit, gathers all desktop, Android and iOS SDKs, assembles and checks packages, then creates a GitHub Release in the public [FormulaBuilder-Release repository](https://github.com/edincanada/FormulaBuilder-Release) with those exact files. Prerelease versions create prereleases. A manual run creates a draft release and requires an existing matching source tag. No binaries are rebuilt after package verification. NuGet.org, Maven Central, crates.io and vcpkg/Conan publication can be added later without changing the ABI or archive format.
+
+## Android native SDKs
+
+`FormulaBuilder-VERSION-android-arm64.tar.gz` contains `jniLibs/arm64-v8a/libFormulaBuilder.Native.so` for devices; `FormulaBuilder-VERSION-android-x64.tar.gz` contains `jniLibs/x86_64/libFormulaBuilder.Native.so` for x64 devices and emulators. Both require Android API 21 or later, use invariant globalization, and include the public C header, C++/Rust binding sources, consumer examples and a version/commit/hash manifest. ELF load segments are aligned for 16 KB pages. These are Android Bionic binaries; the desktop `linux-arm64`/`linux-x64` glibc libraries cannot substitute for them.
+
+The exporter targets .NET 10, pins its Native AOT compiler/runtime to 10.0.14, and shares the existing native exports. Android Native AOT remains experimental upstream; see the [.NET 10 Bionic build instructions](https://github.com/dotnet/runtime/blob/release/10.0/src/coreclr/nativeaot/docs/android-bionic.md). The compiler RIDs are `linux-bionic-arm64`/`linux-bionic-x64`, while archive names use Android platform names. No Android workload is needed to build these native libraries.
+
+Copy the unpacked `jniLibs` directory to your Android app's `app/src/main/jniLibs` directory. Merge both SDK directories to ship both ABIs. Include `bindings/c/formulabuilder.h` from your NDK code and link the shared library, or use the C++ wrapper with the absolute installed native-library path. Rust consumers can use `bindings/rust` and `Library::load` with that path. Keep the library loaded for process lifetime. Java/Kotlin callers need a JNI adapter; the included desktop Java FFM binding/JAR does not run on Android. .NET Android/MAUI apps should reference the managed `FormulaBuilder` package directly. The desktop `FormulaBuilder.NativeInterop` NuGet does not bundle Android libraries.
+
+Build on Linux x64 with .NET SDK 10, Python 3.12+, Git and Android NDK r27c (`27.2.12479018`):
+
+```sh
+python3 scripts/build_android_distribution.py --version 1.2.3 --rid android-arm64 --ndk "$ANDROID_HOME/ndk/27.2.12479018"
+python3 scripts/build_android_distribution.py --version 1.2.3 --rid android-x64 --ndk "$ANDROID_HOME/ndk/27.2.12479018"
+# Run the already packaged library on a matching connected device/emulator:
+python3 scripts/build_android_distribution.py --version 1.2.3 --rid android-x64 --ndk "$ANDROID_HOME/ndk/27.2.12479018" --test-package artifacts/distribution/FormulaBuilder-1.2.3-android-x64.tar.gz --serial emulator-5554
+```
+
+The builder unpacks each archive, verifies its ELF architecture, exported C ABI and 16 KB alignment, compiles the existing C++ consumer from the archive, and links a separate C ABI probe against the packaged library. CI also runs both consumers on an Android API 35 x64 emulator. The C++ consumer checks all six scalar types, missing/unknown parameters and registry/formula lifetimes. ARM64 is build/link checked in hosted CI; physical ARM64 execution is available with `--serial` and is not claimed by the hosted job. Commands without `--serial` explicitly report that runtime execution was skipped. Release assembly requires both archives by default, rejects mismatched versions/commits/architectures/hashes, and includes them in `SHA256SUMS`. An explicit desktop-only `-RuntimeIdentifiers` list remains available for local previews.
 
 Configure publication once:
 

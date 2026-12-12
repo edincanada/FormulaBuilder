@@ -49,7 +49,7 @@ pub mod raw {
 #[link(name = "kernel32")]
 extern "system" { fn LoadLibraryW(path: *const u16) -> *mut c_void; fn GetProcAddress(module: *mut c_void, name: *const c_char) -> *mut c_void; }
 #[cfg(unix)]
-#[cfg_attr(target_os = "linux", link(name = "dl"))]
+#[cfg_attr(any(target_os = "linux", target_os = "android"), link(name = "dl"))]
 extern "C" { fn dlopen(path: *const c_char, flags: i32) -> *mut c_void; fn dlsym(module: *mut c_void, name: *const c_char) -> *mut c_void; }
 unsafe fn open(path: &Path) -> Result<*mut c_void> {
     #[cfg(windows)] let module = {
