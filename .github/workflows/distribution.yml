@@ -113,6 +113,9 @@ jobs:
         with:
           python-version: '3.14'
       - uses: android-actions/setup-android@v3
+        with:
+          # The action default includes the obsolete SDK package "tools".
+          packages: platform-tools
       - name: Install pinned Android NDK
         run: sdkmanager 'ndk;27.2.12479018'
       - name: Test Android package validation
