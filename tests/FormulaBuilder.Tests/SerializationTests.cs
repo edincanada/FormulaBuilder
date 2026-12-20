@@ -92,7 +92,9 @@ public sealed class SerializationTests
         var previous = CultureInfo.CurrentCulture;
         try
         {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NumberDecimalSeparator = ",";
+            CultureInfo.CurrentCulture = culture;
             const string name = "héllo: # \" ' < > & \\ \n 世界 😀";
             var serializer = Serializer(format);
             var formula = new Formula(new ParameterExpression(name, FormulaType.Decimal));
@@ -101,7 +103,9 @@ public sealed class SerializationTests
             context.SetParameter(name, FormulaValue.From(1.25m));
             Assert.Equal(1.25m, context.Evaluate().AsDecimal());
             var constant = new Formula(new ConstantExpression(FormulaValue.From(1234.567m)));
-            Assert.Equal(1234.567m, serializer.Deserialize(serializer.Serialize(constant)).Compile().CreateContext().Evaluate().AsDecimal());
+            var serialized = serializer.Serialize(constant);
+            Assert.Contains("1234.567", serialized, StringComparison.Ordinal);
+            Assert.Equal(1234.567m, serializer.Deserialize(serialized).Compile().CreateContext().Evaluate().AsDecimal());
         }
         finally { CultureInfo.CurrentCulture = previous; }
     }

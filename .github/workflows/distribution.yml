@@ -101,7 +101,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rid: [android-arm64, android-x64]
+        include:
+          - rid: android-arm64
+            rust-target: aarch64-linux-android
+            openssl-target: android-arm64
+          - rid: android-x64
+            rust-target: x86_64-linux-android
+            openssl-target: android-x86_64
     steps:
       - uses: actions/checkout@v7
         with:
@@ -122,33 +128,59 @@ jobs:
         run: python scripts/test_android_distribution.py
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
-      - name: Check Rust bindings for Android targets
-        run: |
-          cargo check --manifest-path bindings/rust/Cargo.toml --target aarch64-linux-android
-          cargo check --manifest-path bindings/rust/Cargo.toml --target x86_64-linux-android
+          targets: ${{ matrix.rust-target }}
+      - name: Check Rust bindings for Android
+        run: cargo check --manifest-path bindings/rust/Cargo.toml --target ${{ matrix.rust-target }}
       - name: Build SDK and verify unpacked C/C++ consumers
         env:
           RELEASE_VERSION: ${{ inputs.version }}
           ANDROID_RID: ${{ matrix.rid }}
         run: python scripts/build_android_distribution.py --version "$RELEASE_VERSION" --rid "$ANDROID_RID" --ndk "$ANDROID_HOME/ndk/27.2.12479018"
+      - name: Build OpenSSL for the xUnit runner
+        env:
+          OPENSSL_TARGET: ${{ matrix.openssl-target }}
+        run: |
+          archive=openssl-3.5.10.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/$archive" -o "$RUNNER_TEMP/$archive"
+          cd "$RUNNER_TEMP"
+          echo "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  $archive" | sha256sum --check
+          mkdir android-test-openssl
+          tar -xzf "$archive" -C android-test-openssl --strip-components=1
+          cd android-test-openssl
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/27.2.12479018"
+          export PATH="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          ./Configure "$OPENSSL_TARGET" -D__ANDROID_API__=21 -Wl,-z,max-page-size=16384 shared no-apps no-tests
+          if ! make -s -j"$(nproc)" build_libs > build.log 2>&1; then
+            tail -n 100 build.log
+            exit 1
+          fi
       - name: Enable emulator acceleration
-        if: matrix.rid == 'android-x64'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run exact packaged SDK on Android emulator
-        if: matrix.rid == 'android-x64'
+      - name: Run Android unit tests and packaged SDK consumers
         uses: reactivecircus/android-emulator-runner@v2
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          ANDROID_RID: ${{ matrix.rid }}
         with:
           api-level: 35
           arch: x86_64
-          target: default
+          # This system image executes ARM64 binaries through Android's native bridge.
+          target: google_apis
           disable-animations: true
-          script: python scripts/build_android_distribution.py --version "$RELEASE_VERSION" --rid android-x64 --ndk "$ANDROID_HOME/ndk/27.2.12479018" --test-package "artifacts/distribution/FormulaBuilder-$RELEASE_VERSION-android-x64.tar.gz" --serial emulator-5554
+          script: >-
+            python scripts/build_android_distribution.py --version "$RELEASE_VERSION" --rid "$ANDROID_RID"
+            --ndk "$ANDROID_HOME/ndk/27.2.12479018" --serial emulator-5554
+            --test-package "artifacts/distribution/FormulaBuilder-$RELEASE_VERSION-$ANDROID_RID.tar.gz"
+            --unit-test-results "artifacts/android-tests/$ANDROID_RID.xml" --openssl "$RUNNER_TEMP/android-test-openssl"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tests-${{ matrix.rid }}
+          path: artifacts/android-tests/${{ matrix.rid }}.xml
       - uses: actions/upload-artifact@v7
         with:
           name: sdk-${{ matrix.rid }}

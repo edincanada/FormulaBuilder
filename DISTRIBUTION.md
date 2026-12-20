@@ -65,7 +65,7 @@ Build-Distribution publishes once, runs the established Java/Python ABI smoke su
 
 ## GitHub workflow
 
-`validate.yml` reuses `validation.yml` for the existing checks and `distribution.yml` for the desktop, Android and iOS SDK builds and consumer checks. Successful SDK archives are available as Actions artifacts for development builds. A PR does not publish releases.
+`validate.yml` runs the shared validation and SDK workflows on pull requests and pushes to development branches. Successful SDK archives are available as Actions artifacts. A push to the release branch (`main`) runs the same checks in `release.yml`, then assembles and verifies the complete `release-assets` artifact, including both Android SDKs and `SHA256SUMS`. Branch builds use `0.0.0-ci.<run number>` versions and stay in GitHub Actions.
 
 Push an existing annotated or lightweight tag `vMAJOR.MINOR.PATCH` (or a prerelease such as `v1.2.3-rc.1`) to run `release.yml`. It validates and builds that tagged commit, gathers all desktop, Android and iOS SDKs, assembles and checks packages, then creates a GitHub Release in the public [FormulaBuilder-Release repository](https://github.com/edincanada/FormulaBuilder-Release) with those exact files. Prerelease versions create prereleases. A manual run creates a draft release and requires an existing matching source tag. No binaries are rebuilt after package verification. NuGet.org, Maven Central, crates.io and vcpkg/Conan publication can be added later without changing the ABI or archive format.
 
@@ -86,7 +86,11 @@ python3 scripts/build_android_distribution.py --version 1.2.3 --rid android-x64 
 python3 scripts/build_android_distribution.py --version 1.2.3 --rid android-x64 --ndk "$ANDROID_HOME/ndk/27.2.12479018" --test-package artifacts/distribution/FormulaBuilder-1.2.3-android-x64.tar.gz --serial emulator-5554
 ```
 
-The builder unpacks each archive, verifies its ELF architecture, exported C ABI and 16 KB alignment, compiles the existing C++ consumer from the archive, and links a separate C ABI probe against the packaged library. CI also runs both consumers on an Android API 35 x64 emulator. The C++ consumer checks all six scalar types, missing/unknown parameters and registry/formula lifetimes. ARM64 is build/link checked in hosted CI; physical ARM64 execution is available with `--serial` and is not claimed by the hosted job. Commands without `--serial` explicitly report that runtime execution was skipped. Release assembly requires both archives by default, rejects mismatched versions/commits/architectures/hashes, and includes them in `SHA256SUMS`. An explicit desktop-only `-RuntimeIdentifiers` list remains available for local previews.
+The builder unpacks each archive, verifies its ELF architecture, exported C ABI and 16 KB alignment, compiles the existing C++ consumer from the archive, and links a separate C ABI probe against the packaged library. The C++ consumer checks all six scalar types, missing/unknown parameters and registry/formula lifetimes. CI runs both consumers and the shared FormulaBuilder xUnit suite for each ABI on an API 35 Google APIs emulator. The emulator runs x64 directly and ARM64 through Android's native bridge. The jobs upload their xUnit XML results and make the SDKs available for assembly after the tests pass. To run on a physical ARM64 device, pass its adb serial with `--serial` and select the `android-arm64` SDK.
+
+To include the shared unit suite in a local package check on Linux x64, add `--unit-test-results artifacts/android-tests/tests.xml --openssl /path/to/android-openssl` to the `--test-package` command. The directory must contain `libssl.so` and `libcrypto.so` from an OpenSSL 3 build for the selected Android ABI. The Android job in `.github/workflows/distribution.yml` shows how to build these with the pinned NDK. xUnit uses these libraries to generate test IDs. The SDK archives and release assets contain only the SDK files.
+
+Release assembly requires both archives by default, verifies their version, commit, architecture and checksum, and includes both in `SHA256SUMS`. An explicit desktop-only `-RuntimeIdentifiers` list remains available for local previews.
 
 Configure publication once:
 
@@ -96,7 +100,7 @@ Configure publication once:
 
 Only the final publication step receives this token. The workflow's built-in token retains `contents: read`. The public version tag is created against the public repository's default-branch commit; the private source history is never pushed there. Release notes and SDK manifests record the source commit used to build the binaries. The public repository's automatically generated source archives contain its own documentation history; consumers should download the uploaded SDKs and packages.
 
-To publish the existing `v0.1.0` assets through this workflow, first push the workflow changes, then open **Actions > Release > Run workflow**, select the branch containing the updated workflow (for example, `develop`), and enter `v0.1.0` as the tag. GitHub requires the workflow file with `workflow_dispatch` to also exist on the source repository's default branch for manual runs to be available. This rebuilds and verifies the existing tagged source and creates a draft in the public repository for you to publish. Rerunning the original release run uses the original workflow. Do not move the existing source tag. An existing destination release is not overwritten; publication fails if that version already has a release there.
+To rebuild an existing tag as a draft, open **Actions > Release > Run workflow**, select a branch with the release workflow compatible with that tag, and enter the tag. The current workflow expects the tag to include the Android test runner described above. To rebuild an older tag such as `v0.1.0`, rerun its original release run or select a branch that retains its workflow. GitHub requires the workflow with `workflow_dispatch` on the source repository's default branch for manual runs. Each destination version can be published once through this workflow.
 
 ## iOS device and simulator SDK
 

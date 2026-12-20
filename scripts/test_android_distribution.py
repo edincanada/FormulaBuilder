@@ -125,6 +125,24 @@ class AndroidPackagingTests(unittest.TestCase):
             builder.run_consumer(self.sdk, self.sdk, self.manifest, Path("consumer"), "adb", "serial")
         run.assert_not_called()
 
+    def test_device_can_execute_secondary_abi(self):
+        with patch.object(builder, "output", side_effect=["x86_64,arm64-v8a", "35", "C++ packaged consumer passed"]), \
+                patch.object(builder, "run") as run:
+            builder.run_consumer(self.sdk, self.sdk, self.manifest, Path("consumer"), "adb", "serial")
+        self.assertTrue(any(call.args[3] == "push" for call in run.call_args_list))
+
+    def test_unit_report_requires_every_test_to_pass(self):
+        report = self.sdk / "tests.xml"
+        passed = '<assemblies><assembly total="1" passed="1" errors="0"><collection><test result="Pass" />' \
+                 '</collection></assembly></assemblies>'
+        report.write_text(passed)
+        builder.assert_unit_test_results(report)
+        for old, new in (("Pass", "Skip"), ('total="1"', 'total="0"'), ('errors="0"', 'errors="1"'),
+                         ('<test result="Pass" />', '')):
+            with self.subTest(new=new), self.assertRaisesRegex(RuntimeError, "must run and pass"):
+                report.write_text(passed.replace(old, new))
+                builder.assert_unit_test_results(report)
+
 
 if __name__ == "__main__":
     unittest.main()

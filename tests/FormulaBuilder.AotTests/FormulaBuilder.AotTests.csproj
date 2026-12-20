@@ -27,6 +27,25 @@ limitations under the License.
     <NativeAotRuntimeVersion Condition="'$(NativeAotRuntimeVersion)' == ''">10.0.14</NativeAotRuntimeVersion>
     <RuntimeFrameworkVersion>$(NativeAotRuntimeVersion)</RuntimeFrameworkVersion>
   </PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic-'))">
+    <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
+    <DisableUnsupportedError>true</DisableUnsupportedError>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Native AOT supplies the executable. The SDK has no Bionic ARM64 apphost template. -->
+    <ComputeNETCoreBuildOutputFiles>false</ComputeNETCoreBuildOutputFiles>
+  </PropertyGroup>
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic-'))">
+    <LinkerArg Include="-Wl,-z,max-page-size=16384" />
+  </ItemGroup>
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic-')) And '$(AndroidTestOpenSslDirectory)' != ''">
+    <!-- Use the executable's runpath so the emulator's x64 ARM translation helper keeps its own libraries. -->
+    <LinkerArg Include="-L&quot;$(AndroidTestOpenSslDirectory)&quot;" />
+    <LinkerArg Include="-Wl,--no-as-needed" />
+    <LinkerArg Include="-lcrypto" />
+    <LinkerArg Include="-lssl" />
+    <LinkerArg Include="-Wl,--as-needed" />
+    <LinkerArg Include="-Wl,-rpath,'$ORIGIN'" />
+  </ItemGroup>
   <ItemGroup>
     <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="$(NativeAotRuntimeVersion)" />
   </ItemGroup>

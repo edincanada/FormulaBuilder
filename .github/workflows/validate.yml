@@ -15,7 +15,7 @@
 name: Validate
 on:
   push:
-    branches: ['**']
+    branches-ignore: [main]
   pull_request:
 permissions:
   contents: read

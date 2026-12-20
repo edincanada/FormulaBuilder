@@ -30,7 +30,7 @@ The [parallel Java and Python smoke suite](samples/smoke/README.md) loads 21 JSO
 
 ## Binaries and language bindings
 
-See [distribution and binding instructions](DISTRIBUTION.md) for managed DLLs, Native AOT shared libraries, C++, Rust, Java and C# bindings, local package checks and tagged GitHub Releases. iOS device and simulator binaries are packaged separately as an XCFramework; see the iOS section of that guide.
+See [distribution and binding instructions](DISTRIBUTION.md) for managed DLLs, Native AOT shared libraries, C++, Rust, Java and C# bindings, local package checks and tagged GitHub Releases. The guide includes Android ARM64 and x64 SDKs and the iOS device and simulator XCFramework.
 
 ## Load and evaluate
 
@@ -210,4 +210,4 @@ Native runs must pass all tests and match the managed case count for each test m
 
 Each native run writes raw and filtered Cobertura XML, xUnit results, a Markdown summary, and an HTML report under `artifacts/coverage/native-<rid>/<run>/`. GitHub Actions shows the native summary and uploads the reports in that job's `coverage-<rid>-native-aot` artifact, including on failure. The original uninstrumented native smoke executable and Java interop checks still run separately. The AOT test compiler/runtime is pinned to patched .NET 10.0.14; the SDK must support .NET 10.
 
-The smoke project pins a patched .NET 8 native compiler/runtime (8.0.34) because older installed SDKs may select vulnerable compiler packages. The pin is local to the sample and may be updated using `NativeAotRuntimeVersion`; see [the .NET advisory](https://github.com/advisories/GHSA-p3jp-9v83-76w9). The runtime library itself adds no package references. Its .NET 8 target enables [AOT compatibility analysis](https://learn.microsoft.com/dotnet/core/deploying/native-aot/). The CI workflow configures tests/coverage and native smoke executables on Windows and Linux x64, plus parallel Java/Python interop smoke tests on Windows, Linux and macOS for both x64 and ARM64. Android/iOS/Mono AOT have not been device-tested in this workspace.
+The smoke project pins a patched .NET 8 native compiler/runtime (8.0.34) because older installed SDKs may select vulnerable compiler packages. The pin is local to the sample and may be updated using `NativeAotRuntimeVersion`; see [the .NET advisory](https://github.com/advisories/GHSA-p3jp-9v83-76w9). The runtime library itself adds no package references. Its .NET 8 target enables [AOT compatibility analysis](https://learn.microsoft.com/dotnet/core/deploying/native-aot/). The CI workflow configures tests/coverage and native smoke executables on Windows and Linux x64, plus parallel Java/Python interop smoke tests on Windows, Linux and macOS for both x64 and ARM64. The [Android SDK workflow](DISTRIBUTION.md#android-native-sdks) runs the shared unit suite and packaged consumers for ARM64 and x64 on an emulator.
